@@ -22,7 +22,7 @@ function setSteps(a){$('#steps').innerHTML=a.map(x=>`<div>${esc(x)}</div>`).join
 function getForm(){const o={};FIELDS.forEach(f=>o[f]=$(`[name=${f}]`).value.trim());return o;}
 function syncChips(){const v=$('[name=type]').value;$$('#types .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===v));}
 function setForm(o){FIELDS.forEach(f=>{const e=$(`[name=${f}]`);if(o[f]!==undefined&&o[f]!==null)e.value=o[f];});syncChips();}
-function applyRules(){FIELDS.forEach(f=>{const e=$(`[name=${f}]`);let v=strip(e.value);if(f==='code')v=cleanCode(v,$('[name=type]').value);if(v!==e.value)e.value=v;});}
+function applyRules(){FIELDS.forEach(f=>{const e=$(`[name=${f}]`);let v=strip(e.value);if(f==='code')v=cleanCode(v,$('[name=type]').value);if(f==='maker'&&/best\s*home|بست\s*هوم/i.test(v))v='';if(v!==e.value)e.value=v;});}
 function resetForm(){cur=null;imgData=null;dirty=false;$('#pf').reset();$('[name=type]').value=TYPES[0];syncChips();$('#post').value='';$('#msg').value='';$('#prev').hidden=true;$('#analyze').hidden=true;$('#del').hidden=true;$('#dupBox').hidden=true;$('#offer').checked=false;$('#formTitle').textContent='منتج جديد';setSteps([]);localStorage.removeItem('draft');}
 function hasData(){const f=getForm();return !!(imgData||f.name||f.code||f.price);}
 function newProduct(){if(jobRun)return toast('انتظر انتهاء العملية الجارية');if(dirty&&hasData()&&!confirm('لديك بيانات غير محفوظة. بدء منتج جديد؟'))return;resetForm();go('add');}
@@ -82,7 +82,7 @@ async function gemini(parts,{max=1024,temp=.2,json=false,pref='lite'}={},on=()=>
 }
 // analyze
 $('#analyze').onclick=async()=>{if(jobRun)return;if(!imgData)return toast('اختر صورة أولاً');const img=imgData,st=['✅ الصورة جاهزة (مضغوطة)'];setSteps(st);jobStart('تحليل صورة اللوحة');
- const prompt=`هذه صورة لوحة مواصفات أثاث. استخرج البيانات فقط كما هي مكتوبة. لا تخمّن: أي معلومة غير واضحة اتركها "" فارغة. أعد JSON فقط بالمفاتيح: name, code, price, color, pieces, maker, country, type, specs, components, dims, notes. type يجب أن تكون واحدة من: ${TYPES.join('، ')}، أو "" إن لم تتضح. كل القيم نصوص.`;
+ const prompt=`هذه صورة لوحة مواصفات أثاث. استخرج البيانات فقط كما هي مكتوبة. لا تخمّن: أي معلومة غير واضحة اتركها "" فارغة. ملاحظة: "Best Home" اسم فرع لشركة الأصالة وليس شركة مصنعة، فلا تكتبه في maker. أعد JSON فقط بالمفاتيح: name, code, price, color, pieces, maker, country, type, specs, components, dims, notes. type يجب أن تكون واحدة من: ${TYPES.join('، ')}، أو "" إن لم تتضح. كل القيم نصوص.`;
  const on=m=>{jobMsg(m);setSteps([...st,'⏳ '+m]);};
  try{const t=await gemini([{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}}],{max:1500,temp:0,json:true,pref:'flash'},on);
   let o;try{o=JSON.parse(t.replace(/```json|```/g,'').trim())}catch{throw new GErr('parse','تعذر قراءة نتيجة Gemini. أعد المحاولة.')}
@@ -103,8 +103,18 @@ $('#del').onclick=async()=>{if(cur&&confirm('حذف هذا المنتج نهائ
 $('#genMsg').onclick=()=>{applyRules();$('#msg').value=buildPriceMsg(getForm(),$('#offer').checked);saveDraft();};
 $('#genPost').onclick=async()=>{if(jobRun)return toast('انتظر انتهاء العملية الجارية');applyRules();const f=getForm();if(!f.name&&!f.code)return toast('أدخل بيانات المنتج أولاً');
  jobStart('كتابة المنشور');const out=$('#post');
- const ks=['name','code','color','type','pieces','specs','dims','notes'];if(isBrand(f.maker))ks.push('maker');if(isTR(f.country))ks.push('country');const data=ks.filter(k=>f[k]).map(k=>k+': '+f[k]).join('\n');
- const prompt=`اكتب منشور فيسبوك لصفحة "الأصالة للأثاث" في ليبيا باللهجة الليبية الطبيعية. أسلوب احترافي وحماسي يلفت الانتباه من أول سطر (افتتاحية قوية)، طول متوسط (٥ إلى ٨ أسطر قصيرة)، مع ٤ إلى ٦ إيموجي مناسبة موزعة بذكاء، وفي الآخر ٣ إلى ٥ هاشتاقات (منها #الأصالة_للأثاث وهاشتاق يخص نوع المنتج). اذكر اسم المنتج والكود وأهم المواصفات الموجودة فقط. لا تذكر المكونات. لا تذكر بلد الصنع أو اسم الشركة المصنعة إلا إذا وردت في البيانات أدناه. ممنوع: عبارة تخفيضات كبرى أو عروض، اختراع مواصفات أو أسعار، المبالغة والوعود، أرقام هواتف، ذكر الفروع. ينتهي بدعوة للتواصل والاستفسار. أعد نص المنشور فقط بلا مقدمة.\nبيانات المنتج:\n${data}`;
+ const ks=['name','code','color','type','pieces','specs','notes'];if(isBrand(f.maker))ks.push('maker');if(isTR(f.country))ks.push('country');const data=ks.filter(k=>f[k]).map(k=>k+': '+f[k]).join('\n');
+ const prompt=`أنت كاتب محتوى تسويقي محترف (Copywriting) لصفحة فيسبوك شركة "الأصالة للأثاث" في ليبيا. حوّل بيانات المنتج أدناه إلى منشور جاهز للنشر باللهجة الليبية البيضاء المفهومة.
+الأسلوب: حماسي وجذاب من أول سطر، تجاري احترافي، بدون مبالغة أو عبارات مستهلكة، إيموجي باعتدال، ونوّع في المقدمة والخاتمة.
+الهيكل (قصير، لا يزيد عن ٨ أسطر تقريباً):
+1) مقدمة تسويقية قوية من سطر واحد تناسب نوع المنتج (مثل: الأناقة اللي تستحقها! / فخامة تليق ببيتك! / غيّر أجواء بيتك!).
+2) اسم المنتج، ثم أهم المميزات على شكل نقاط قصيرة (✅ أو •)، من ٣ إلى ٥ نقاط من البيانات الموجودة فقط.
+3) الكود في سطر مستقل بهذا الشكل: 🔖 كود المنتج: (الكود)
+4) دعوة للتواصل: 📩 للاستفسار عن السعر، ابعتلنا كود المنتج مع صورته في رسالة على الصفحة.
+5) خاتمة قصيرة تعزز اسم الأصالة وتشجع على زيارة صالات العرض، ثم ٢ إلى ٣ هاشتاقات منها #الأصالة_للأثاث.
+قواعد صارمة: لا تخترع أي معلومة. لا تذكر السعر. لا تذكر الأبعاد أو المقاسات. لا تذكر المكونات. لا تذكر بلد الصنع أو الشركة المصنعة إلا إذا وردت في البيانات أدناه. لا تذكر النقل أو التركيب أو الضمان أو التقسيط. لا تذكر الفروع ولا أرقام هواتف ولا عبارة تخفيضات كبرى أو عروض. لا تشرح ولا تكتب مقدمة خارج المنشور؛ أعد نص المنشور فقط.
+بيانات المنتج:
+${data}`;
  try{const t=await gemini([{text:prompt}],{max:700,temp:.8,pref:'lite'},jobMsg);out.value=strip(t);saveDraft();toast('المنشور جاهز ✅');}catch(e){toast('❌ '+e.message);}
  jobEnd();};
 // ---------- archive / home ----------
