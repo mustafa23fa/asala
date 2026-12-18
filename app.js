@@ -3,7 +3,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const FIELDS=['name','code','price','color','pieces','maker','country','type','specs','components','dims','notes'];
 const TYPES=['غرفة نوم فردية','غرفة نوم زوجية','دولاب','طقم صالون','طقم سفرة','كنب','منتجات أخرى'];
 const API='https://generativelanguage.googleapis.com/v1beta/';
-let cur=null,imgData=null,db,jobRun=false,cancelled=false,ctrl=null,filt='',lastModel='',dirty=false;const bad=new Set();
+let cur=null,imgData=null,db,jobRun=false,cancelled=false,ctrl=null,filt='',lastModel='',dirty=false;const bad=new Set(),noThink=new Set();
 // ---------- DB ----------
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('asala',1);
  r.onupgradeneeded=()=>{const s=r.result.createObjectStore('products',{keyPath:'id'});s.createIndex('code','code');};
@@ -58,19 +58,20 @@ async function rankModels(key,pref){const s=localStorage.getItem('gmodel');if(s)
 async function gemini(parts,{max=1024,temp=.2,json=false,pref='lite'}={},on=()=>{}){
  const key=localStorage.getItem('gkey')||'';if(!key)throw new GErr('key','لم تُدخل مفتاح API. افتح الإعدادات.');
  const models=await rankModels(key,pref);
- const body=JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:temp,maxOutputTokens:max,...(json?{responseMimeType:'application/json'}:{})}});
+ const mk=m=>JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:temp,maxOutputTokens:max,...(json?{responseMimeType:'application/json'}:{}),...(/lite/.test(m)||noThink.has(m)?{}:{thinkingConfig:{thinkingLevel:'low'}})}});
  let last=null;
  for(let mi=0;mi<models.length&&mi<3;mi++){const model=models[mi];lastModel=model;
   for(let a=0;a<2;a++){
    if(cancelled)throw new GErr('cancel','تم الإلغاء.');
    on(`جاري الإرسال إلى ${model}${a?' (محاولة ثانية)':''}...`);
    let r;ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),50000);
-   try{r=await fetch(API+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body,signal:ctrl.signal});}
+   try{r=await fetch(API+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(model),signal:ctrl.signal});}
    catch(e){clearTimeout(to);if(cancelled)throw new GErr('cancel','تم الإلغاء.');const t=e.name==='AbortError';last=new GErr(t?'timeout':'net',t?'انتهت مهلة الاتصال (٥٠ ثانية).':'لا يوجد اتصال بالإنترنت أو تعذر الوصول لـ Google.');if(a===0){await countdown(on,3,'فشل الاتصال، إعادة المحاولة بعد');continue;}break;}
    clearTimeout(to);
    if(r.ok){const d=await r.json();const t=(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
     if(!t){last=new GErr('empty','لم يصل رد صالح من Gemini (قد يكون محجوباً). أعد المحاولة.');break;}return t;}
    let m='';try{m=(await r.json()).error?.message||''}catch{}
+   if(r.status===400&&/think/i.test(m)&&!noThink.has(model)){noThink.add(model);a--;continue;}
    if(r.status===400&&/api key/i.test(m)||r.status===401||r.status===403)throw new GErr('key','مفتاح API غير صحيح أو غير مفعّل أو لا يملك صلاحية.');
    if(r.status===404){bad.add(model);localStorage.removeItem('gml');last=new GErr('model','النموذج "'+model+'" غير متاح لمفتاحك.');break;}
    if(r.status===429||r.status===503){last=new GErr(r.status===429?'quota':'busy',r.status===429?'انتهت الحصة المجانية (أو تجاوزت حد الطلبات). انتظر قليلاً أو حتى تتجدد الحصة ثم أعد المحاولة.':'الخدمة تحت ضغط مؤقت. حاول بعد دقائق.');
@@ -84,7 +85,7 @@ async function gemini(parts,{max=1024,temp=.2,json=false,pref='lite'}={},on=()=>
 $('#analyze').onclick=async()=>{if(jobRun)return;if(!imgData)return toast('اختر صورة أولاً');const img=imgData,st=['✅ الصورة جاهزة (مضغوطة)'];setSteps(st);jobStart('تحليل صورة اللوحة');
  const prompt=`هذه صورة لوحة مواصفات أثاث. استخرج البيانات فقط كما هي مكتوبة. لا تخمّن: أي معلومة غير واضحة اتركها "" فارغة. ملاحظة: "Best Home" اسم فرع لشركة الأصالة وليس شركة مصنعة، فلا تكتبه في maker. أعد JSON فقط بالمفاتيح: name, code, price, color, pieces, maker, country, type, specs, components, dims, notes. type يجب أن تكون واحدة من: ${TYPES.join('، ')}، أو "" إن لم تتضح. كل القيم نصوص.`;
  const on=m=>{jobMsg(m);setSteps([...st,'⏳ '+m]);};
- try{const t=await gemini([{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}}],{max:1500,temp:0,json:true,pref:'flash'},on);
+ try{const t=await gemini([{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}}],{max:3000,temp:0,json:true,pref:'flash'},on);
   let o;try{o=JSON.parse(t.replace(/```json|```/g,'').trim())}catch{throw new GErr('parse','تعذر قراءة نتيجة Gemini. أعد المحاولة.')}
   if(Array.isArray(o))o=o[0]||{};if(!TYPES.includes(o.type))delete o.type;
   setForm(o);applyRules();saveDraft();setSteps([...st,'✅ تم الاستخراج بنجاح — راجع البيانات وعدّلها ثم احفظ']);toast('تم استخراج البيانات ✅');await checkDup();
@@ -115,7 +116,7 @@ $('#genPost').onclick=async()=>{if(jobRun)return toast('انتظر انتهاء 
 قواعد صارمة: لا تخترع أي معلومة. لا تذكر السعر. لا تذكر الأبعاد أو المقاسات. لا تذكر المكونات. لا تذكر بلد الصنع أو الشركة المصنعة إلا إذا وردت في البيانات أدناه. لا تذكر النقل أو التركيب أو الضمان أو التقسيط. لا تذكر الفروع ولا أرقام هواتف ولا عبارة تخفيضات كبرى أو عروض. لا تشرح ولا تكتب مقدمة خارج المنشور؛ أعد نص المنشور فقط.
 بيانات المنتج:
 ${data}`;
- try{const t=await gemini([{text:prompt}],{max:700,temp:.8,pref:'lite'},jobMsg);out.value=strip(t);saveDraft();toast('المنشور جاهز ✅');}catch(e){toast('❌ '+e.message);}
+ try{const t=await gemini([{text:prompt}],{max:1500,temp:.8,pref:'lite'},jobMsg);out.value=strip(t);saveDraft();toast('المنشور جاهز ✅');}catch(e){toast('❌ '+e.message);}
  jobEnd();};
 // ---------- archive / home ----------
 function card(p){const pr=fmtPrice(p.price);return `<div class="item" data-id="${p.id}">${p.image?`<img src="${p.image}" alt="">`:'<div class="ph"></div>'}<div class="m"><b>${esc(p.name||'بدون اسم')}</b><span class="tag code">${esc(p.code||'—')}</span><span class="tag">${esc(p.type||'')}</span></div>${pr!=='******'?`<div class="pr">${pr}<small>دينار</small></div>`:''}</div>`;}
@@ -141,7 +142,7 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=
 function loadSet(){$('#key').value=localStorage.getItem('gkey')||'';$('#model').value=localStorage.getItem('gmodel')||'';}
 $('#saveSet').onclick=()=>{localStorage.setItem('gkey',$('#key').value.trim());const m=$('#model').value.trim();if(m)localStorage.setItem('gmodel',m);else localStorage.removeItem('gmodel');localStorage.removeItem('gml');bad.clear();toast('تم حفظ الإعدادات ✅');};
 $('#testKey').onclick=async()=>{if(jobRun)return;$('#saveSet').click();$('#setOut').innerHTML='<div>⏳ جاري الاختبار...</div>';jobStart('اختبار الاتصال');
- try{const t=await gemini([{text:'أجب بكلمة واحدة: تمام'}],{max:20},m=>{jobMsg(m);$('#setOut').innerHTML=`<div>${esc(m)}</div>`;});$('#setOut').innerHTML='<div>✅ الاتصال يعمل. الرد: '+esc(t)+'</div><div dir="ltr">model: '+esc(lastModel)+'</div>';}catch(e){$('#setOut').innerHTML='<div>❌ '+esc(e.message)+'</div>';}jobEnd();};
+ try{const t=await gemini([{text:'أجب بكلمة واحدة: تمام'}],{max:300},m=>{jobMsg(m);$('#setOut').innerHTML=`<div>${esc(m)}</div>`;});$('#setOut').innerHTML='<div>✅ الاتصال يعمل. الرد: '+esc(t)+'</div><div dir="ltr">model: '+esc(lastModel)+'</div>';}catch(e){$('#setOut').innerHTML='<div>❌ '+esc(e.message)+'</div>';}jobEnd();};
 $('#listModels').onclick=async()=>{const k=$('#key').value.trim();if(!k)return toast('أدخل المفتاح أولاً');
  try{const r=await fetch(API+'models?pageSize=200',{headers:{'x-goog-api-key':k}});if(!r.ok)throw 0;
   const d=await r.json();const l=(d.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''));
