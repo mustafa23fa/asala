@@ -1,37 +1,71 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5a0a16">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2b0710">
 <title>Al Asala Marketing Manager</title><link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"></head><body>
-<header><img src="emblem.jpg" alt=""><div><h1>الأصالة للأثاث</h1><small>مدير التسويق</small></div><span id="net"></span></header>
+<svg width="0" height="0" style="position:absolute" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 011-1h10"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/></symbol>
+<symbol id="i-ref" viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5"/><path d="M19 10a7 7 0 00-12-3M5 14a7 7 0 0012 3"/></symbol>
+</svg>
+<header class="top"><img src="emblem.jpg" alt=""><div class="tt"><h1>الأصالة للأثاث</h1><small>مدير التسويق</small></div><span id="net" class="pill"></span></header>
+<div id="jobbar" hidden><i class="spin"></i><span id="jobtxt"></span><b id="jobtime"></b><button id="jobcancel">إلغاء</button></div>
 <main>
-<section id="home" class="view"><div class="hero"><img src="logo.jpg" alt="الأصالة للأثاث"></div><div class="card"><h2>مرحباً</h2><p>عدد المنتجات المحفوظة: <b id="cnt">0</b></p>
-<button class="big" data-go="add">➕ إضافة منتج</button><button class="big alt" data-go="archive">🗂️ الأرشيف</button><button class="big alt" data-go="settings">⚙️ إعدادات Gemini</button></div></section>
-<section id="add" class="view"><div class="card"><h2 id="formTitle">إضافة منتج</h2>
-<label class="file">📷 تصوير / رفع صورة اللوحة<input type="file" id="img" accept="image/*"></label>
-<img id="prev" hidden alt=""><button class="big" id="analyze" hidden>🤖 تحليل الصورة</button><div id="steps" class="steps"></div>
-<div id="dupBox" class="warn" hidden></div>
-<form id="pf" onsubmit="return false">
-<label>اسم المنتج<input name="name"></label><label>الكود<input name="code"></label>
-<label>السعر (دينار)<input name="price" inputmode="decimal"></label><label>اللون<input name="color"></label>
-<label>عدد القطع<input name="pieces" inputmode="numeric"></label><label>الشركة المصنعة<input name="maker"></label>
-<label>بلد التصنيع<input name="country"></label>
-<label>نوع المنتج<select name="type"><option>غرفة نوم فردية</option><option>غرفة نوم زوجية</option><option>دولاب</option><option>طقم صالون</option><option>طقم سفرة</option><option>كنب</option><option>منتجات أخرى</option></select></label>
-<label class="chk"><input type="checkbox" id="offer"> عرض النقل والتركيب المجاني (للغرف الفردية فقط)</label>
-<label>المواصفات<textarea name="specs" rows="3"></textarea></label><label>المكونات<textarea name="components" rows="3"></textarea></label>
-<label>الأبعاد<textarea name="dims" rows="2"></textarea></label><label>الملاحظات<textarea name="notes" rows="2"></textarea></label>
-<button class="big" id="save">💾 حفظ المنتج</button></form>
-<div class="row"><button class="big alt" id="genPost">✍️ منشور فيسبوك</button><button class="big alt" id="genMsg">💬 رسالة سعر</button></div>
-<label>المنشور<textarea id="post" rows="8"></textarea></label><button class="big alt" data-copy="post">📋 نسخ المنشور</button>
-<label>رسالة السعر<textarea id="msg" rows="10"></textarea></label><button class="big alt" data-copy="msg">📋 نسخ الرسالة</button>
-<button class="big danger" id="del" hidden>🗑️ حذف المنتج</button></div></section>
-<section id="archive" class="view"><div class="card"><input id="q" type="search" placeholder="ابحث بالاسم أو الكود"><div id="list"></div>
-<div class="row"><button class="big alt" id="exp">⬇️ تصدير نسخة احتياطية</button><label class="big alt file2">⬆️ استيراد<input type="file" id="imp" accept=".json"></label></div></div></section>
-<section id="settings" class="view"><div class="card"><h2>إعدادات Gemini</h2>
-<label>مفتاح API<input id="key" type="password" autocomplete="off"></label>
-<p class="warn">⚠️ يُحفظ المفتاح على هذا الجهاز فقط (داخل المتصفح). لا تشاركه مع أحد، ومن يصل لهاتفك قد يصل للمفتاح. يمكنك حذفه وإنشاء غيره من Google AI Studio في أي وقت. التطبيق يتصل مباشرة بـ Google بدون خادم وسيط.</p>
-<label>النموذج (اتركه فارغاً = اختيار تلقائي الأنسب والأسرع)<input id="model" list="models" dir="ltr" placeholder="تلقائي"></label><datalist id="models"></datalist>
-<button class="big alt" id="listModels">🔄 عرض النماذج المتاحة لمفتاحي</button>
-<button class="big" id="saveSet">💾 حفظ</button><button class="big alt" id="testKey">🧪 اختبار الاتصال</button><div id="setOut" class="steps"></div></div></section>
+<section id="home" class="view">
+ <div class="hero"><img src="logo.jpg" alt="الأصالة للأثاث"></div>
+ <div class="stats"><div><b id="cnt">0</b><span>منتج محفوظ</span></div><div><b id="cntPosts">0</b><span>منشور جاهز</span></div></div>
+ <button class="tile main" id="homeAdd"><span class="ico"><svg class="ic"><use href="#i-plus"/></svg></span><span><b>إضافة منتج جديد</b><small>صوّر اللوحة ودع الذكاء الاصطناعي يقرأها</small></span></button>
+ <div class="grid2"><button class="tile" data-go="archive"><span class="ico"><svg class="ic"><use href="#i-archive"/></svg></span><span><b>الأرشيف</b></span></button>
+ <button class="tile" data-go="settings"><span class="ico"><svg class="ic"><use href="#i-set"/></svg></span><span><b>الإعدادات</b></span></button></div>
+ <h3 class="sec">آخر المنتجات</h3><div id="recent"></div>
+</section>
+<section id="add" class="view">
+ <div class="pagehead"><h2 id="formTitle">منتج جديد</h2><button class="btn ghost sm" id="newp"><svg class="ic"><use href="#i-plus"/></svg>جديد</button></div>
+ <div class="card"><div class="step"><i>1</i>صورة اللوحة</div>
+  <div class="row"><label class="btn gold"><svg class="ic"><use href="#i-cam"/></svg>تصوير<input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
+  <label class="btn ghost"><svg class="ic"><use href="#i-img"/></svg>من المعرض<input type="file" id="galIn" accept="image/*" hidden></label></div>
+  <img id="prev" hidden alt=""><button class="btn" id="analyze" hidden><svg class="ic"><use href="#i-spark"/></svg>تحليل الصورة بالذكاء الاصطناعي</button><div id="steps" class="steps"></div></div>
+ <div id="dupBox" class="warn" hidden></div>
+ <form id="pf" class="card" onsubmit="return false"><div class="step"><i>2</i>بيانات المنتج</div>
+  <div class="lbl">نوع المنتج</div><div id="types" class="chips"></div><select name="type" hidden></select>
+  <label class="chk"><input type="checkbox" id="offer"><span>تفعيل عرض النقل والتركيب المجاني (غرف النوم الفردية)</span></label>
+  <div class="g2"><label>اسم المنتج<input name="name"></label><label>الكود<input name="code" dir="ltr"></label></div>
+  <div class="g2"><label>السعر (دينار)<input name="price" inputmode="decimal"></label><label>اللون<input name="color"></label></div>
+  <div class="g2"><label>عدد القطع<input name="pieces" inputmode="numeric"></label><label>الشركة المصنعة<input name="maker"></label></div>
+  <label>بلد التصنيع<input name="country"></label>
+  <label>المواصفات<textarea name="specs" rows="3"></textarea></label><label>المكونات<textarea name="components" rows="3"></textarea></label>
+  <label>الأبعاد<textarea name="dims" rows="2"></textarea></label><label>الملاحظات<textarea name="notes" rows="2"></textarea></label>
+  <button class="btn" id="save"><svg class="ic"><use href="#i-save"/></svg>حفظ المنتج</button><button class="btn danger" id="del" hidden><svg class="ic"><use href="#i-trash"/></svg>حذف المنتج</button></form>
+ <div class="card"><div class="step"><i>3</i>المحتوى التسويقي</div>
+  <div class="tabs"><button class="on" data-tab="panelPost"><svg class="ic"><use href="#i-edit"/></svg>منشور فيسبوك</button><button data-tab="panelMsg"><svg class="ic"><use href="#i-chat"/></svg>رسالة السعر</button></div>
+  <div id="panelPost" class="panel on"><button class="btn gold" id="genPost"><svg class="ic"><use href="#i-spark"/></svg>اكتب المنشور</button><textarea id="post" rows="9" placeholder="سيظهر المنشور هنا"></textarea><button class="btn ghost" data-copy="post"><svg class="ic"><use href="#i-copy"/></svg>نسخ المنشور</button></div>
+  <div id="panelMsg" class="panel"><button class="btn gold" id="genMsg"><svg class="ic"><use href="#i-chat"/></svg>جهّز رسالة السعر</button><textarea id="msg" rows="11" placeholder="ستظهر الرسالة هنا"></textarea><button class="btn ghost" data-copy="msg"><svg class="ic"><use href="#i-copy"/></svg>نسخ الرسالة</button></div></div>
+</section>
+<section id="archive" class="view">
+ <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="ابحث بالاسم أو الكود"></div>
+ <div id="ftypes" class="chips scroll"></div><div id="list"></div>
+ <div class="row"><button class="btn ghost" id="exp"><svg class="ic"><use href="#i-down"/></svg>نسخة احتياطية</button><label class="btn ghost"><svg class="ic"><use href="#i-up"/></svg>استيراد<input type="file" id="imp" accept=".json" hidden></label></div>
+</section>
+<section id="settings" class="view"><div class="card"><div class="step"><i><svg class="ic"><use href="#i-set"/></svg></i>إعدادات Gemini</div>
+ <label>مفتاح API<input id="key" type="password" autocomplete="off" dir="ltr"></label>
+ <p class="warn">يُحفظ المفتاح على هذا الجهاز فقط. لا تشاركه مع أحد، ومن يصل لهاتفك قد يصل للمفتاح. التطبيق يتصل مباشرة بـ Google بدون خادم وسيط.</p>
+ <label>النموذج (فارغ = اختيار تلقائي الأنسب والأسرع)<input id="model" list="models" dir="ltr" placeholder="تلقائي"></label><datalist id="models"></datalist>
+ <button class="btn ghost" id="listModels"><svg class="ic"><use href="#i-ref"/></svg>عرض النماذج المتاحة</button>
+ <button class="btn" id="saveSet"><svg class="ic"><use href="#i-save"/></svg>حفظ</button><button class="btn gold" id="testKey"><svg class="ic"><use href="#i-plug"/></svg>اختبار الاتصال</button><div id="setOut" class="steps"></div></div></section>
 </main>
-<nav><button data-go="home">🏠<small>الرئيسية</small></button><button data-go="add">➕<small>إضافة</small></button><button data-go="archive">🗂️<small>الأرشيف</small></button><button data-go="settings">⚙️<small>Gemini</small></button></nav>
+<nav><button data-go="home"><svg class="ic"><use href="#i-home"/></svg><small>الرئيسية</small></button><button data-go="archive"><svg class="ic"><use href="#i-archive"/></svg><small>الأرشيف</small></button>
+<button class="fab" data-go="add" aria-label="إضافة"><svg class="ic"><use href="#i-plus"/></svg></button><button data-go="settings"><svg class="ic"><use href="#i-set"/></svg><small>Gemini</small></button></nav>
 <div id="toast"></div><script src="util.js"></script><script src="app.js"></script></body></html>
