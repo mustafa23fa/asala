@@ -14,7 +14,15 @@ function buildPriceMsg(p,offer){const v=x=>(x&&String(x).trim())||'******';
 if(typeof module!=='undefined')module.exports={parsePrice,fmtPrice,buildPriceMsg,normDigits};
 const BANNED=/(ال)?تخفيضات\s*(ال)?كبرى/g;
 function strip(s){return String(s??'').replace(BANNED,'').replace(/[ \t]{2,}/g,' ').trim();}
-function cleanCode(code,type){let c=String(code||'').trim();if(type==='طقم صالون'){const seen=new Set();c=c.replace(/k/gi,'').split(/[\s\/,،]+/).filter(x=>{const u=x.toUpperCase();if(!x||seen.has(u))return false;seen.add(u);return true;}).join(' ');}return c;}
+const isSalon=(type,name)=>type==='طقم صالون'||/صالون/.test(name||'');
+function cleanCode(code,type,name){let c=String(code||'').trim();if(!isSalon(type,name))return c;
+ const k=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,''),seen=new Set(),out=[];
+ for(let t of c.replace(/k/gi,'').split(/[\s\/,،|()\[\]]+/).filter(Boolean)){
+  const m=t.match(/^(.{4,}?)\1+$/);if(m)t=m[1];
+  const ps=t.split('-');if(ps.length>1&&new Set(ps.map(k)).size<ps.length){const s2=new Set();t=ps.filter(p=>{const q=k(p);if(!q||s2.has(q))return false;s2.add(q);return true;}).join('-');}
+  const key=k(t);if(!key||seen.has(key))continue;seen.add(key);out.push(t.toUpperCase());}
+  return out.join(' ');}
+const fixSalonName=n=>String(n||'').replace(/\b[A-Za-z]*[Kk][A-Za-z]*\d{2,}[A-Za-z]*\b/g,m=>m.replace(/k/gi,''));
 const BR=[/بيانو|piano/i,/بيقنش|بيكنش|بيكينش|bekenş|bekens|bekinesh|bekins/i,/نسمة|نسمه|nesma/i,/[اأإ]ويا|oya/i,/[اإأ]نفنتي|[اإأ]نفينيتي|infinity/i];
 const isBrand=m=>BR.some(r=>r.test(m||''));
 const isTR=c=>/تركيا|تركي|turk|türk/i.test(c||'');
@@ -50,3 +58,13 @@ function makeZip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
  const cs=cd.reduce((s,x)=>s+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
  return new Blob([...parts,...cd,new Uint8Array(e.buffer)],{type:'application/zip'});}
 if(typeof module!=='undefined')Object.assign(module.exports,{crc32,makeZip});
+
+const _CL='إيطاليا|ايطاليا|الصين|صيني(?!ة)|ماليزيا|إندونيسيا|اندونيسيا|مصر|ألمانيا|المانيا|بولندا|إسبانيا|اسبانيا|فرنسا|رومانيا|تايوان|فيتنام|ليبيا|الإمارات|الامارات|السعودية|الأردن|الاردن|لبنان|سوريا|البرتغال|بلجيكا|هولندا|بريطانيا|أمريكا|امريكا|اليابان|كوريا|الهند|تايلاند|روسيا|أوكرانيا|بلغاريا|صربيا|اليونان|تونس|المغرب|الجزائر|إيطالي|ايطالي|ألماني|الماني|إسباني|اسباني|italy|italian|china|chinese|malaysia|indonesia|egypt|germany|german|poland|spain|spanish|france|french|romania|taiwan|vietnam|libya|portugal|belgium|netherlands|japan|korea|india|thailand|russia|ukraine|bulgaria|serbia|greece';
+const FOREIGN=new RegExp('(?<![\\u0621-\\u064A])[بلوفك]?(?:'+_CL+')(?![\\u0621-\\u064A])','i');
+const MADEIN=/صنع\s*في|صُنع|بلد\s*(ال)?(منشأ|صنع|تصنيع)|made\s*in|origin/i;
+function _bad(seg,f){if(isTR(seg))return false;const mk=f&&f.maker&&!isBrand(f.maker)?String(f.maker).trim().toLowerCase():'';return FOREIGN.test(seg)||MADEIN.test(seg)||(mk&&seg.toLowerCase().includes(mk));}
+function scrubText(text,f){return String(text||'').split('\n').map(l=>l.split(/[،,;|]/).map(s=>s.trim()).filter(s=>s&&!_bad(s,f)).join('، ')).filter(l=>l.trim()).join('\n');}
+function scrubOutput(text,f){return String(text||'').split('\n').filter(l=>!_bad(l,f)).join('\n');}
+function spacePost(t){t=String(t||'').replace(/\r/g,'').trim();if(/\n\s*\n/.test(t))return t.replace(/\n{3,}/g,'\n\n');
+ const L=t.split('\n').map(x=>x.trim()).filter(Boolean),o=[];L.forEach((l,i)=>{if(i>0&&(i===1||/^(🔖|📩|#)/.test(l)||/^📩/.test(L[i-1])))o.push('');o.push(l);});return o.join('\n');}
+if(typeof module!=='undefined')Object.assign(module.exports,{isSalon,fixSalonName,scrubText,scrubOutput,spacePost,cleanCode});

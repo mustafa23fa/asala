@@ -60,6 +60,8 @@
  </form>
  <details id="partsCard" class="card more"><summary>بنود المنتج وأسعارها (للفاتورة)</summary>
   <p class="muted">للغرف الفردية وأي منتج له قطع بأسعار منفصلة.</p><div id="parts"></div><button type="button" class="btn ghost" id="partAdd"><svg class="ic"><use href="#i-plus"/></svg>إضافة بند</button></details>
+ <div class="card"><div class="step"><i>◆</i>صور المنتج (اختياري)</div>
+  <label class="btn ghost"><svg class="ic"><use href="#i-img"/></svg>إضافة صور<input type="file" id="phIn" accept="image/*" multiple hidden></label><div id="photos" class="thumbs"></div></div>
  <button type="button" id="pubBtn" class="pubbtn no"></button>
  <div class="card"><div class="step"><i>3</i>المحتوى التسويقي</div>
   <div class="tabs"><button class="on" data-tab="panelPost"><svg class="ic"><use href="#i-edit"/></svg>منشور فيسبوك</button><button data-tab="panelMsg"><svg class="ic"><use href="#i-chat"/></svg>رسالة السعر</button></div>
@@ -87,9 +89,21 @@
  <div class="card"><div class="step"><i>2</i>الصور</div>
   <label class="btn gold"><svg class="ic"><use href="#i-img"/></svg>اختيار الصور (عدة صور معاً)<input type="file" id="stPick" accept="image/*" multiple hidden></label>
   <p class="muted" id="stCount">لم تختر صوراً بعد</p><div id="stPrev" class="stprev"></div>
-  <div class="g2"><label>حجم الصورة الناتجة<select id="stSize"><option value="1080">1080</option><option value="1600">1600</option><option value="2048">2048 (موصى به)</option><option value="2400">2400</option><option value="0">الحجم الأصلي</option></select></label><label>صور في كل مجموعة<input type="number" id="stBatch" value="10" min="1" max="30" inputmode="numeric"></label></div>
+  <label>حجم الصورة الناتجة<select id="stSize"><option value="1080">1080</option><option value="1600">1600</option><option value="2048">2048 (موصى به)</option><option value="2400">2400</option><option value="0">الحجم الأصلي</option></select></label>
+  <label class="chk"><input type="checkbox" id="stSplit"><span>تقسيم النتيجة إلى مجموعات (اختياري)</span></label>
+  <label id="stBatchWrap" hidden>عدد الصور في كل مجموعة<input type="number" id="stBatch" value="10" min="1" max="30" inputmode="numeric"></label>
   <button class="btn" id="stRun"><svg class="ic"><use href="#i-spark"/></svg>تركيب التمبلت على كل الصور</button><div class="bar"><i id="stBar"></i></div></div>
  <div class="card" id="stResCard" hidden><div class="step"><i>3</i>النتيجة</div><div id="stOutBox"></div></div>
+</section>
+<section id="product" class="view">
+ <div class="pagehead"><button class="btn ghost sm" id="pBack">رجوع ›</button><span id="pPub" class="st"></span></div>
+ <div class="gal"><img id="gMain" alt=""><div id="gThumbs" class="gthumbs"></div></div>
+ <div class="card pcard"><div class="ptags" id="pTags"></div><h2 id="pName"></h2><div class="pprice" id="pPrice"></div><div id="pRows"></div></div>
+ <div class="card" id="pPartsCard" hidden><div class="step"><i>◈</i>بنود المنتج وأسعارها</div><div id="pParts"></div></div>
+ <div class="card" id="pBoardCard" hidden><div class="step"><i>▤</i>لوحة المواصفات</div><img id="pBoardImg" class="pboard" alt=""></div>
+ <div class="row"><button class="btn" id="pEdit"><svg class="ic"><use href="#i-edit"/></svg>تعديل</button><button class="btn gold" id="pInv"><svg class="ic"><use href="#i-receipt"/></svg>للفاتورة</button></div>
+ <button type="button" id="pPubBtn" class="pubbtn no"></button>
+ <div class="row"><button class="btn ghost" id="pCopyPost"><svg class="ic"><use href="#i-copy"/></svg>نسخ المنشور</button><button class="btn ghost" id="pCopyMsg"><svg class="ic"><use href="#i-copy"/></svg>نسخ رسالة السعر</button></div>
 </section>
 <section id="archive" class="view">
  <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="ابحث بالاسم أو الكود"></div>
