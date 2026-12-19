@@ -26,3 +26,17 @@ function buildInvoice(room,sel,offer){const v=x=>(x&&String(x).trim())||'******'
  let t=`🧾 فاتورة / عرض سعر\nالأصالة للأثاث\n\nالغرفة: ${v(room.name)}\nكود الغرفة: ${v(room.code)}\n\nالقطع المطلوبة:\n${lines}\n\n━━━━━━━━━━\n💰 الإجمالي: ${fmtPrice(String(sumParts(sel)))} دينار\n\nمتوفرة خدمة الحجز لدينا.\n\nللحجز يرجى التواصل عبر واتساب:\n0923070015\n\nوإرسال:\n- الاسم الكامل.\n- رقم الهاتف.\n- العنوان.\n\nملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
  if(offer)t+='\n\n🚚 نقل وتركيب مجاني داخل طرابلس عند شراء الغرفة كاملة.';return t;}
 if(typeof module!=='undefined')Object.assign(module.exports,{sumParts,buildInvoice});
+function buildInvoiceFull({customer,items,discount,transport,freeTransport}){
+ const v=x=>(x&&String(x).trim())||'******',r3=x=>Math.round(x*1000)/1000;let sub=0;
+ const blocks=items.map(it=>{const ls=it.lines.map(l=>{const pr=parsePrice(l.price),q=Number(l.qty)||1,s=pr===null?null:r3(pr*q);if(s!==null)sub+=s;
+  const calc=`${q} × ${fmtPrice(l.price)} = ${s===null?'******':fmtPrice(String(s))} دينار`;
+  return it.multi?`   • ${v(l.label)}${l.code?' ('+String(l.code).trim()+')':''}: ${calc}`:`   ${calc}`;});
+  return `📦 ${v(it.title)}${it.code?' — '+String(it.code).trim():''}\n${ls.join('\n')}`;});
+ sub=r3(sub);const d=parsePrice(discount)||0,t=parsePrice(transport)||0,tot=r3(sub-d+t),f=n=>fmtPrice(String(n));
+ let s=`🧾 فاتورة / عرض سعر\nالأصالة للأثاث\n`;if(customer&&customer.trim())s+=`👤 الزبون: ${customer.trim()}\n`;
+ s+=`\n━━━━━━━━━━\n${blocks.join('\n\n')}\n━━━━━━━━━━\n`;
+ if(d||t)s+=`المجموع: ${f(sub)} دينار\n`;if(d)s+=`🔻 التخفيض: ${f(d)}- دينار\n`;if(t)s+=`🚚 النقل والتركيب: ${f(t)} دينار\n`;
+ s+=`💰 الإجمالي: ${f(tot)} دينار\n`;if(freeTransport&&!t)s+=`\n🚚 نقل وتركيب مجاني داخل طرابلس عند شراء الغرفة كاملة.\n`;
+ s+=`\nمتوفرة خدمة الحجز لدينا.\n\nللحجز يرجى التواصل عبر واتساب:\n0923070015\n\nوإرسال:\n- الاسم الكامل.\n- رقم الهاتف.\n- العنوان.\n\nملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
+ return {text:s,sub,total:tot};}
+if(typeof module!=='undefined')Object.assign(module.exports,{buildInvoiceFull});

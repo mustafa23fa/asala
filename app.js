@@ -3,7 +3,8 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const FIELDS=['name','code','price','color','pieces','maker','country','type','specs','components','dims','notes'];
 const TYPES=['غرفة نوم فردية','غرفة نوم زوجية','دولاب','طقم صالون','طقم سفرة','كنب','منتجات أخرى'];
 const API='https://generativelanguage.googleapis.com/v1beta/';
-let parts=[],cur=null,imgData=null,db,jobRun=false,cancelled=false,ctrl=null,filt='',lastModel='',dirty=false;const bad=new Set(),noThink=new Set();
+let parts=[],cur=null,imgData=null,db,jobRun=false,cancelled=false,ctrl=null,filt='',lastModel='',dirty=false,published=false,cart=[];const bad=new Set(),noThink=new Set();
+const r3=x=>Math.round(x*1000)/1000;
 // ---------- DB ----------
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('asala',1);
  r.onupgradeneeded=()=>{const s=r.result.createObjectStore('products',{keyPath:'id'});s.createIndex('code','code');};
@@ -14,41 +15,33 @@ const norm=c=>normDigits(c).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,'');
 async function findByCode(code){if(!norm(code))return null;return (await dbAll()).find(p=>norm(p.code)===norm(code))||null;}
 // ---------- UI ----------
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500);}
-function go(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id===v));$$('nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v));if(v==='archive')renderList();if(v==='home')refreshHome();scrollTo(0,0);}
+function go(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id===v));$$('nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v));document.body.classList.toggle('on-add',v==='add');if(v==='archive')renderList();if(v==='home')refreshHome();if(v==='invoice')renderCart();scrollTo(0,0);}
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 $$('[data-copy]').forEach(b=>b.onclick=async()=>{const e=$('#'+b.dataset.copy),t=e.value;if(!t)return toast('لا يوجد نص');try{await navigator.clipboard.writeText(t)}catch{e.select();document.execCommand('copy')}toast('تم النسخ ✅');});
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.panel').forEach(p=>p.classList.toggle('on',p.id===b.dataset.tab));});
 function setSteps(a){$('#steps').innerHTML=a.map(x=>`<div>${esc(x)}</div>`).join('');}
 function getForm(){const o={};FIELDS.forEach(f=>o[f]=$(`[name=${f}]`).value.trim());return o;}
-function syncChips(){const v=$('[name=type]').value;$$('#types .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===v));togglePartsUI();}
-function togglePartsUI(){const s=$('[name=type]').value==='غرفة نوم فردية';$('#partsCard').hidden=!s;const tb=$('[data-tab=panelInv]');tb.hidden=!s;if(!s&&tb.classList.contains('on'))$('[data-tab=panelPost]').click();}
-function renderParts(){$('#parts').innerHTML=parts.map((p,i)=>`<div class="part" data-i="${i}"><div class="pr1"><input class="pn" value="${esc(p.name)}" placeholder="اسم القطعة"><button type="button" class="px" aria-label="حذف">✕</button></div><div class="pr2"><input class="pc" dir="ltr" value="${esc(p.code)}" placeholder="الكود"><input class="pp" inputmode="decimal" value="${esc(p.price)}" placeholder="السعر"><div class="qty"><button type="button" class="qm">−</button><b>${p.qty||0}</b><button type="button" class="qp">+</button></div></div></div>`).join('')||'<p class="muted">لا توجد قطع. حلّل الصورة أو أضف قطعة.</p>';updateTotal();}
-function updateTotal(){const t=sumParts(parts);$('#ptotal').textContent=fmtPrice(String(t))+' دينار';const pw=$('#pwarn'),room=parsePrice($('[name=price]').value);
- if(parts.length&&parts.every(p=>(p.qty|0)===1)&&room!==null&&Math.abs(t-room)>0.001){pw.hidden=false;pw.textContent='⚠️ مجموع كل القطع ('+fmtPrice(String(t))+') لا يطابق إجمالي الغرفة ('+fmtPrice(String(room))+'). راجع الأسعار.';}else pw.hidden=true;}
-$('#parts').addEventListener('input',e=>{const r=e.target.closest('.part');if(!r)return;const p=parts[+r.dataset.i],c=e.target.classList;if(c.contains('pn'))p.name=e.target.value;else if(c.contains('pc'))p.code=e.target.value;else if(c.contains('pp'))p.price=e.target.value;updateTotal();});
-$('#parts').addEventListener('click',e=>{const r=e.target.closest('.part');if(!r)return;const i=+r.dataset.i,c=e.target.classList;
- if(c.contains('px')){if(confirm('حذف هذه القطعة؟')){parts.splice(i,1);renderParts();saveDraft();}return;}
- if(c.contains('qm')||c.contains('qp')){parts[i].qty=Math.max(0,Math.min(99,(parts[i].qty|0)+(c.contains('qp')?1:-1)));r.querySelector('.qty b').textContent=parts[i].qty;updateTotal();saveDraft();}});
-$('#partAll').onclick=()=>{parts.forEach(p=>{if(!(p.qty>0))p.qty=1});renderParts();saveDraft();};
-$('#partNone').onclick=()=>{parts.forEach(p=>p.qty=0);renderParts();saveDraft();};
-$('#partAdd').onclick=()=>{parts.push({name:'',code:'',price:'',qty:0});renderParts();saveDraft();};
-$('[name=price]').addEventListener('input',updateTotal);
-const cleanParts=()=>parts.map(p=>({name:strip(p.name),code:String(p.code||'').trim(),price:parsePrice(p.price)===null?'':String(parsePrice(p.price)),qty:p.qty|0})).filter(p=>p.name||p.code||p.price);
-$('#genInv').onclick=()=>{applyRules();const f=getForm(),sel=parts.filter(p=>(p.qty|0)>0);if(!sel.length)return toast('اختر قطعة واحدة على الأقل');
- if(sel.some(p=>parsePrice(p.price)===null))toast('تنبيه: بعض القطع بدون سعر');
- const full=parts.every(p=>(p.qty|0)>0);$('#inv').value=buildInvoice({name:f.name,code:f.code},sel,$('#offer').checked&&full);saveDraft();};
+function syncChips(){const v=$('[name=type]').value;$$('#types .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===v));}
 function setForm(o){FIELDS.forEach(f=>{const e=$(`[name=${f}]`);if(o[f]!==undefined&&o[f]!==null)e.value=o[f];});syncChips();}
 function applyRules(){FIELDS.forEach(f=>{const e=$(`[name=${f}]`);let v=strip(e.value);if(f==='code')v=cleanCode(v,$('[name=type]').value);if(f==='maker'&&/best\s*home|بست\s*هوم/i.test(v))v='';if(v!==e.value)e.value=v;});}
-function resetForm(){cur=null;imgData=null;dirty=false;$('#pf').reset();$('[name=type]').value=TYPES[0];syncChips();$('#post').value='';$('#msg').value='';$('#inv').value='';parts=[];renderParts();$('#prev').hidden=true;$('#analyze').hidden=true;$('#del').hidden=true;$('#dupBox').hidden=true;$('#offer').checked=false;$('#formTitle').textContent='منتج جديد';setSteps([]);localStorage.removeItem('draft');}
+// parts (items of a product, for invoices)
+function renderParts(){$('#parts').innerHTML=parts.map((p,i)=>`<div class="part" data-i="${i}"><div class="pr1"><input class="pn" value="${esc(p.name)}" placeholder="اسم البند (مثال: السرير)"><button type="button" class="px" aria-label="حذف">✕</button></div><div class="pr2"><input class="pc" dir="ltr" value="${esc(p.code)}" placeholder="الكود"><input class="pp" inputmode="decimal" value="${esc(p.price)}" placeholder="السعر"></div></div>`).join('');$('#partsCard').open=parts.length>0;}
+$('#parts').addEventListener('input',e=>{const r=e.target.closest('.part');if(!r)return;const p=parts[+r.dataset.i],c=e.target.classList;if(c.contains('pn'))p.name=e.target.value;else if(c.contains('pc'))p.code=e.target.value;else if(c.contains('pp'))p.price=e.target.value;});
+$('#parts').addEventListener('click',e=>{const r=e.target.closest('.part');if(r&&e.target.classList.contains('px')&&confirm('حذف هذا البند؟')){parts.splice(+r.dataset.i,1);renderParts();saveDraft();}});
+$('#partAdd').onclick=()=>{parts.push({name:'',code:'',price:''});renderParts();$('#partsCard').open=true;saveDraft();};
+const cleanParts=()=>parts.map(p=>({name:strip(p.name),code:String(p.code||'').trim(),price:parsePrice(p.price)===null?'':String(parsePrice(p.price))})).filter(p=>p.name||p.code||p.price);
+// publish status
+function renderPub(){const b=$('#pubBtn');b.className='pubbtn '+(published?'yes':'no');b.innerHTML=published?'<svg class="ic"><use href="#i-check"/></svg>تم نشر المنتج<small>اضغط للتراجع</small>':'<svg class="ic"><use href="#i-alert"/></svg>لم يُنشر بعد<small>اضغط هنا بعد نشر المنتج للتأكيد</small>';}
+$('#pubBtn').onclick=async()=>{if(!published&&!confirm('هل تم نشر المنتج فعلاً؟'))return;published=!published;renderPub();
+ if(cur){cur.published=published;cur.publishedAt=published?Date.now():null;await dbPut(cur);toast(published?'تم تأكيد النشر ✅':'تم إلغاء حالة النشر');}else toast('ستُحفظ الحالة مع المنتج');saveDraft();};
+function resetForm(){cur=null;imgData=null;dirty=false;published=false;parts=[];$('#pf').reset();$('[name=type]').value=TYPES[0];syncChips();$('#post').value='';$('#msg').value='';renderParts();renderPub();$('#prev').hidden=true;$('#analyze').hidden=true;$('#del').hidden=true;$('#dupBox').hidden=true;$('#offer').checked=false;$('#formTitle').textContent='منتج جديد';setSteps([]);localStorage.removeItem('draft');}
 function hasData(){const f=getForm();return !!(imgData||f.name||f.code||f.price);}
 function newProduct(){if(jobRun)return toast('انتظر انتهاء العملية الجارية');if(dirty&&hasData()&&!confirm('لديك بيانات غير محفوظة. بدء منتج جديد؟'))return;resetForm();go('add');}
 $('#homeAdd').onclick=newProduct;$('#newp').onclick=newProduct;
-// draft (survives app reload / switching apps)
-function saveDraft(){dirty=true;try{localStorage.setItem('draft',JSON.stringify({f:getForm(),offer:$('#offer').checked,img:imgData,post:$('#post').value,msg:$('#msg').value,cid:cur?cur.id:null,parts,inv:$('#inv').value}))}catch{}}
+function saveDraft(){dirty=true;try{localStorage.setItem('draft',JSON.stringify({f:getForm(),offer:$('#offer').checked,img:imgData,post:$('#post').value,msg:$('#msg').value,cid:cur?cur.id:null,parts,published}))}catch{}}
 let dt;['input','change'].forEach(ev=>$('#add').addEventListener(ev,()=>{clearTimeout(dt);dt=setTimeout(saveDraft,400);}));
-async function restoreDraft(){try{const d=JSON.parse(localStorage.getItem('draft')||'null');if(!d)return;setForm(d.f);$('#offer').checked=!!d.offer;$('#post').value=d.post||'';$('#msg').value=d.msg||'';parts=d.parts||[];$('#inv').value=d.inv||'';renderParts();
+async function restoreDraft(){try{const d=JSON.parse(localStorage.getItem('draft')||'null');if(!d)return;setForm(d.f);$('#offer').checked=!!d.offer;$('#post').value=d.post||'';$('#msg').value=d.msg||'';parts=d.parts||[];published=!!d.published;renderParts();renderPub();
  if(d.cid)cur=(await dbAll()).find(p=>p.id===d.cid)||null;if(d.img){imgData=d.img;showImg();}if(cur){$('#del').hidden=false;$('#formTitle').textContent='تعديل منتج';}dirty=true;}catch{}}
-// job bar (visible on every page)
 let jt=null,j0=0;
 function jobStart(m){jobRun=true;cancelled=false;j0=Date.now();$('#jobbar').hidden=false;$('#jobtxt').textContent=m;$('#jobtime').textContent='0 ث';clearInterval(jt);jt=setInterval(()=>$('#jobtime').textContent=Math.floor((Date.now()-j0)/1000)+' ث',500);}
 const jobMsg=m=>$('#jobtxt').textContent=m;
@@ -99,23 +92,22 @@ async function gemini(parts,{max=1024,temp=.2,json=false,pref='lite'}={},on=()=>
 }
 // analyze
 $('#analyze').onclick=async()=>{if(jobRun)return;if(!imgData)return toast('اختر صورة أولاً');const img=imgData,st=['✅ الصورة جاهزة (مضغوطة)'];setSteps(st);jobStart('تحليل صورة اللوحة');
- const prompt=`هذه صورة لوحة مواصفات أثاث. استخرج البيانات فقط كما هي مكتوبة. لا تخمّن: أي معلومة غير واضحة اتركها "" فارغة. ملاحظة: "Best Home" اسم فرع لشركة الأصالة وليس شركة مصنعة، فلا تكتبه في maker. أعد JSON فقط بالمفاتيح: name, code, price, color, pieces, maker, country, type, specs, components, dims, notes. type يجب أن تكون واحدة من: ${TYPES.join('، ')}، أو "" إن لم تتضح. كل القيم نصوص عدا parts. إذا كانت اللوحة لغرفة نوم فردية: code هو الكود الرئيسي للغرفة، وتحته قطع لكل منها اسم وكود وسعر؛ ضعها في parts كمصفوفة عناصرها {name, code, price} (price أرقام فقط). وإذا وُجد مربع مكتوب فيه "ج :" ورقم فهو السعر الإجمالي للغرفة كاملة، فضعه في price. لا تخمّن أي سعر أو كود غير واضح. وإن لم توجد قطع فاجعل parts مصفوفة فارغة.`;
+ const prompt=`هذه صورة لوحة مواصفات أثاث. استخرج البيانات فقط كما هي مكتوبة. لا تخمّن: أي معلومة غير واضحة اتركها "" فارغة. ملاحظة: "Best Home" اسم فرع لشركة الأصالة وليس شركة مصنعة، فلا تكتبه في maker. أعد JSON فقط بالمفاتيح: name, code, price, color, pieces, maker, country, type, specs, components, dims, notes, parts. type يجب أن تكون واحدة من: ${TYPES.join('، ')}، أو "" إن لم تتضح. كل القيم نصوص عدا parts. إذا احتوت اللوحة على قطع أو بنود لكل منها اسم وكود وسعر (مثل غرف النوم الفردية): code هو الكود الرئيسي للمنتج، وضع القطع في parts كمصفوفة عناصرها {name, code, price} (price أرقام فقط). وإذا وُجد مربع مكتوب فيه "ج :" ورقم فهو السعر الإجمالي للمنتج كاملاً، فضعه في price. لا تخمّن أي سعر أو كود غير واضح. وإن لم توجد قطع فاجعل parts مصفوفة فارغة.`;
  const on=m=>{jobMsg(m);setSteps([...st,'⏳ '+m]);};
  try{const t=await gemini([{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}}],{max:3000,temp:0,json:true,pref:'flash'},on);
   let o;try{o=JSON.parse(t.replace(/```json|```/g,'').trim())}catch{throw new GErr('parse','تعذر قراءة نتيجة Gemini. أعد المحاولة.')}
   if(Array.isArray(o))o=o[0]||{};if(!TYPES.includes(o.type))delete o.type;
-  parts=(Array.isArray(o.parts)?o.parts:[]).map(x=>({name:strip(x&&x.name||''),code:String(x&&x.code||'').trim(),price:parsePrice(x&&x.price)===null?'':String(parsePrice(x.price)),qty:0})).filter(x=>x.name||x.code||x.price);delete o.parts;if(parts.length&&!o.type)o.type='غرفة نوم فردية';
+  parts=(Array.isArray(o.parts)?o.parts:[]).map(x=>({name:strip(x&&x.name||''),code:String(x&&x.code||'').trim(),price:parsePrice(x&&x.price)===null?'':String(parsePrice(x.price))})).filter(x=>x.name||x.code||x.price);delete o.parts;if(parts.length&&!o.type)o.type='غرفة نوم فردية';
   setForm(o);applyRules();renderParts();saveDraft();setSteps([...st,'✅ تم الاستخراج بنجاح — راجع البيانات وعدّلها ثم احفظ']);toast('تم استخراج البيانات ✅');await checkDup();
  }catch(e){setSteps([...st,'❌ '+e.message]);toast('❌ '+e.message);}
  jobEnd();};
 $('[name=code]').addEventListener('change',()=>{applyRules();checkDup();});$('[name=type]').addEventListener('change',()=>{syncChips();applyRules();});
 async function checkDup(){const d=await findByCode($('[name=code]').value),box=$('#dupBox');
  if(d&&(!cur||d.id!==cur.id)){box.hidden=false;box.innerHTML=`⚠️ الكود موجود مسبقاً: <b>${esc(d.name)}</b>. عند الحفظ سيُسأل عن تحديث السجل الموجود.`;return d;}box.hidden=true;return null;}
-// save / delete
 $('#save').onclick=async()=>{applyRules();const f=getForm();if(!f.name&&!f.code)return toast('أدخل اسم المنتج أو الكود');
  const d=await checkDup();let rec;
  if(d){if(!confirm('الكود موجود: '+d.name+'\nهل تريد تحديث بياناته بالبيانات الحالية؟'))return;rec=d;}else rec=cur||{id:crypto.randomUUID(),created:Date.now()};
- Object.assign(rec,f,{price:f.price?(parsePrice(f.price)===null?f.price:String(parsePrice(f.price))):'',offer:$('#offer').checked,image:imgData||rec.image||null,post:$('#post').value,priceMsg:$('#msg').value,parts:cleanParts(),invoice:$('#inv').value,updated:Date.now()});
+ Object.assign(rec,f,{price:f.price?(parsePrice(f.price)===null?f.price:String(parsePrice(f.price))):'',offer:$('#offer').checked,image:imgData||rec.image||null,post:$('#post').value,priceMsg:$('#msg').value,parts:cleanParts(),published,publishedAt:published?(rec.publishedAt||Date.now()):null,updated:Date.now()});
  await dbPut(rec);cur=rec;dirty=false;localStorage.removeItem('draft');$('#del').hidden=false;$('#formTitle').textContent='تعديل منتج';toast('تم الحفظ ✅');};
 $('#del').onclick=async()=>{if(cur&&confirm('حذف هذا المنتج نهائياً؟')){await dbDel(cur.id);toast('تم الحذف');resetForm();go('archive');}};
 $('#genMsg').onclick=()=>{applyRules();$('#msg').value=buildPriceMsg(getForm(),$('#offer').checked);saveDraft();};
@@ -123,30 +115,65 @@ $('#genPost').onclick=async()=>{if(jobRun)return toast('انتظر انتهاء 
  jobStart('كتابة المنشور');const out=$('#post');
  const ks=['name','code','color','type','pieces','specs','notes'];if(isBrand(f.maker))ks.push('maker');if(isTR(f.country))ks.push('country');const data=ks.filter(k=>f[k]).map(k=>k+': '+f[k]).join('\n');
  const prompt=`أنت كاتب محتوى تسويقي محترف (Copywriting) لصفحة فيسبوك شركة "الأصالة للأثاث" في ليبيا. حوّل بيانات المنتج أدناه إلى منشور جاهز للنشر باللهجة الليبية البيضاء المفهومة.
-الأسلوب: حماسي وجذاب من أول سطر، تجاري احترافي، بدون مبالغة أو عبارات مستهلكة، إيموجي باعتدال، ونوّع في المقدمة والخاتمة.
+الأسلوب: حماسي وجذاب من أول سطر، تجاري احترافي، بدون مبالغة أو عبارات مستهلكة، ونوّع في المقدمة والخاتمة. استخدم الإيموجي بسخاء ولكن بذوق (حوالي ٨ إلى ١٢ إيموجي في المنشور): في المقدمة، وفي بداية كل نقطة ميزة إيموجي يناسب معناها (مثل 🛏️ للسرير، 🎨 للون، ✨ للتصميم، 🪵 للخامة، 💎 للفخامة، 🔥 للحماس).
 الهيكل (قصير، لا يزيد عن ٨ أسطر تقريباً):
-1) مقدمة تسويقية قوية من سطر واحد تناسب نوع المنتج (مثل: الأناقة اللي تستحقها! / فخامة تليق ببيتك! / غيّر أجواء بيتك!).
-2) اسم المنتج، ثم أهم المميزات على شكل نقاط قصيرة (✅ أو •)، من ٣ إلى ٥ نقاط من البيانات الموجودة فقط.
+1) مقدمة تسويقية قوية من سطر واحد تناسب نوع المنتج مع إيموجي.
+2) اسم المنتج، ثم أهم المميزات على شكل نقاط قصيرة، كل نقطة تبدأ بإيموجي مناسب، من ٣ إلى ٥ نقاط من البيانات الموجودة فقط.
 3) الكود في سطر مستقل بهذا الشكل: 🔖 كود المنتج: (الكود)
 4) دعوة للتواصل: 📩 للاستفسار عن السعر، ابعتلنا كود المنتج مع صورته في رسالة على الصفحة.
-5) خاتمة قصيرة تعزز اسم الأصالة وتشجع على زيارة صالات العرض، ثم ٢ إلى ٣ هاشتاقات منها #الأصالة_للأثاث.
+5) خاتمة قصيرة تعزز اسم الأصالة وتشجع على زيارة صالات العرض 🏬، ثم ٢ إلى ٣ هاشتاقات منها #الأصالة_للأثاث.
 قواعد صارمة: لا تخترع أي معلومة. لا تذكر السعر. لا تذكر الأبعاد أو المقاسات. لا تذكر المكونات. لا تذكر بلد الصنع أو الشركة المصنعة إلا إذا وردت في البيانات أدناه. لا تذكر النقل أو التركيب أو الضمان أو التقسيط. لا تذكر الفروع ولا أرقام هواتف ولا عبارة تخفيضات كبرى أو عروض. لا تشرح ولا تكتب مقدمة خارج المنشور؛ أعد نص المنشور فقط.
 بيانات المنتج:
 ${data}`;
  try{const t=await gemini([{text:prompt}],{max:1500,temp:.8,pref:'lite'},jobMsg);out.value=strip(t);saveDraft();toast('المنشور جاهز ✅');}catch(e){toast('❌ '+e.message);}
  jobEnd();};
 // ---------- archive / home ----------
-function card(p){const pr=fmtPrice(p.price);return `<div class="item" data-id="${p.id}">${p.image?`<img src="${p.image}" alt="">`:'<div class="ph"></div>'}<div class="m"><b>${esc(p.name||'بدون اسم')}</b><span class="tag code">${esc(p.code||'—')}</span><span class="tag">${esc(p.type||'')}</span></div>${pr!=='******'?`<div class="pr">${pr}<small>دينار</small></div>`:''}</div>`;}
-function bindCards(all){$$('.item').forEach(e=>e.onclick=()=>openProduct(all.find(p=>p.id===e.dataset.id)));}
+function card(p,quick){const pr=fmtPrice(p.price);return `<div class="item" data-id="${p.id}">${p.image?`<img src="${p.image}" alt="">`:'<div class="ph"></div>'}<div class="m"><b>${esc(p.name||'بدون اسم')}</b><div><span class="tag code">${esc(p.code||'—')}</span><span class="tag">${esc(p.type||'')}</span><span class="st ${p.published?'ok':'no'}">${p.published?'منشور':'لم يُنشر'}</span></div></div>${quick?`<button type="button" class="qpub" data-id="${p.id}">تم النشر ✓</button>`:(pr!=='******'?`<div class="pr">${pr}<small>دينار</small></div>`:'')}</div>`;}
+function bindCards(box,all){box.querySelectorAll('.item').forEach(e=>e.onclick=()=>openProduct(all.find(p=>p.id===e.dataset.id)));
+ box.querySelectorAll('.qpub').forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const p=all.find(x=>x.id===b.dataset.id);if(!p||!confirm('هل تم نشر "'+(p.name||p.code)+'" فعلاً؟'))return;p.published=true;p.publishedAt=Date.now();await dbPut(p);toast('تم تأكيد النشر ✅');refreshHome();});}
 async function renderList(){const q=norm($('#q').value),all=(await dbAll()).sort((a,b)=>b.updated-a.updated);
- const l=all.filter(p=>(!q||norm(p.name).includes(q)||norm(p.code).includes(q))&&(!filt||p.type===filt));
- $('#list').innerHTML=l.length?l.map(card).join(''):'<p style="text-align:center;color:#8a7a7d">لا توجد منتجات.</p>';bindCards(all);}
+ const l=all.filter(p=>(!q||norm(p.name).includes(q)||norm(p.code).includes(q))&&(!filt||(filt==='__unpub'?!p.published:p.type===filt)));
+ $('#list').innerHTML=l.length?l.map(p=>card(p)).join(''):'<p class="muted">لا توجد منتجات.</p>';bindCards($('#list'),all);}
 $('#q').oninput=renderList;
-function buildFilters(){$('#ftypes').innerHTML=['',...TYPES].map(t=>`<button class="chip${t===filt?' on':''}" data-v="${t}">${t||'الكل'}</button>`).join('');$$('#ftypes .chip').forEach(c=>c.onclick=()=>{filt=c.dataset.v;buildFilters();renderList();});}
-async function refreshHome(){const all=(await dbAll()).sort((a,b)=>b.updated-a.updated);$('#cnt').textContent=all.length;$('#cntPosts').textContent=all.filter(p=>p.post).length;
- $('#recent').innerHTML=all.length?all.slice(0,5).map(card).join(''):'<p style="text-align:center;color:#8a7a7d">لم تضف منتجات بعد.</p>';bindCards(all);}
-function openProduct(p){if(jobRun)return toast('انتظر انتهاء العملية الجارية');resetForm();cur=p;setForm(p);$('#offer').checked=!!p.offer;$('#post').value=p.post||'';$('#msg').value=p.priceMsg||'';$('#inv').value=p.invoice||'';parts=(p.parts||[]).map(x=>({...x}));renderParts();
+function buildFilters(){$('#ftypes').innerHTML=['','__unpub',...TYPES].map(t=>`<button class="chip${t===filt?' on':''}" data-v="${t}">${t===''?'الكل':t==='__unpub'?'🔴 غير منشور':t}</button>`).join('');$$('#ftypes .chip').forEach(c=>c.onclick=()=>{filt=c.dataset.v;buildFilters();renderList();});}
+async function refreshHome(){const all=(await dbAll()).sort((a,b)=>b.updated-a.updated),un=all.filter(p=>!p.published);
+ $('#cnt').textContent=all.length;$('#cntUnpub').textContent=un.length;$('#cntPub').textContent=all.length-un.length;$('#unpubN').textContent=un.length;
+ $('#unpub').innerHTML=un.length?un.map(p=>card(p,true)).join(''):'<p class="muted">🎉 كل المنتجات منشورة</p>';
+ $('#recent').innerHTML=all.length?all.slice(0,5).map(p=>card(p)).join(''):'<p class="muted">لم تضف منتجات بعد.</p>';bindCards($('#unpub'),all);bindCards($('#recent'),all);}
+function openProduct(p){if(jobRun)return toast('انتظر انتهاء العملية الجارية');resetForm();cur=p;setForm(p);$('#offer').checked=!!p.offer;$('#post').value=p.post||'';$('#msg').value=p.priceMsg||'';parts=(p.parts||[]).map(x=>({name:x.name||'',code:x.code||'',price:x.price||''}));published=!!p.published;renderParts();renderPub();
  if(p.image){imgData=p.image;showImg();}$('#del').hidden=false;$('#formTitle').textContent='تعديل منتج';go('add');}
+// ---------- invoice ----------
+function saveCart(){try{localStorage.setItem('cart',JSON.stringify({cart,cust:$('#icust').value,trans:$('#itrans').value,disc:$('#idisc').value}))}catch{}}
+function itemFromProduct(p){const ps=(p.parts||[]).filter(x=>x.name||x.code||x.price),multi=ps.length>0,single=p.type==='غرفة نوم فردية';let lines;
+ if(multi){lines=[];if(parsePrice(p.price)!==null)lines.push({label:single?'الغرفة كاملة':'السعر الكامل',code:p.code,price:p.price,qty:0,whole:true});ps.forEach(x=>lines.push({label:x.name||x.code,code:x.code,price:x.price,qty:0}));}
+ else lines=[{label:p.name,code:p.code,price:p.price,qty:1}];
+ return{name:p.name,code:p.code,multi,offer:!!p.offer&&single,lines};}
+function renderCart(){$('#cart').innerHTML=cart.map((it,i)=>`<div class="card citem" data-i="${i}"><div class="chead"><div><b>${it.free?'بند حر':esc(it.name)}</b>${it.code?`<span class="tag code">${esc(it.code)}</span>`:''}</div><button type="button" class="px cx">✕</button></div>${it.multi?'<div class="row"><button type="button" class="btn ghost sm cAll">تحديد كل القطع</button><button type="button" class="btn ghost sm cNone">مسح</button></div>':''}${it.lines.map((l,j)=>`<div class="cline" data-j="${j}">${it.free?`<input class="ln" placeholder="اسم البند" value="${esc(l.label)}">`:`<div class="lt"><b>${esc(l.label)}</b>${l.code&&it.multi?`<small dir="ltr">${esc(l.code)}</small>`:''}</div>`}<input class="lp" inputmode="decimal" placeholder="السعر" value="${esc(l.price)}"><div class="qty"><button type="button" class="qm">−</button><b>${l.qty}</b><button type="button" class="qp">+</button></div></div>`).join('')}</div>`).join('')||'<p class="muted">السلة فاضية. ابحث عن منتج أو أضف بند حر.</p>';updateSums();}
+function calc(){let sub=0;cart.forEach(it=>it.lines.forEach(l=>{sub+=(l.qty|0)*(parsePrice(l.price)||0)}));sub=r3(sub);const d=parsePrice($('#idisc').value)||0,t=parsePrice($('#itrans').value)||0;return{sub,d,t,tot:r3(sub-d+t)};}
+function updateSums(){const c=calc(),f=n=>fmtPrice(String(n));$('#sSub').textContent=f(c.sub);$('#rDisc').hidden=!c.d;$('#sDisc').textContent='-'+f(c.d);$('#rTrans').hidden=!c.t;$('#sTrans').textContent=f(c.t);$('#sTot').textContent=f(c.tot)+' دينار';}
+$('#cart').addEventListener('input',e=>{const r=e.target.closest('.cline'),c=e.target.closest('.citem');if(!r)return;const l=cart[+c.dataset.i].lines[+r.dataset.j];if(e.target.classList.contains('lp'))l.price=e.target.value;else if(e.target.classList.contains('ln'))l.label=e.target.value;updateSums();saveCart();});
+$('#cart').addEventListener('click',e=>{const c=e.target.closest('.citem');if(!c)return;const it=cart[+c.dataset.i],cl=e.target.classList;
+ if(cl.contains('cx')){cart.splice(+c.dataset.i,1);renderCart();saveCart();return;}
+ if(cl.contains('cAll')){it.lines.forEach(l=>l.qty=l.whole?0:Math.max(1,l.qty));renderCart();saveCart();return;}
+ if(cl.contains('cNone')){it.lines.forEach(l=>l.qty=0);renderCart();saveCart();return;}
+ const r=e.target.closest('.cline');if(r&&(cl.contains('qm')||cl.contains('qp'))){const l=it.lines[+r.dataset.j];l.qty=Math.max(0,Math.min(99,l.qty+(cl.contains('qp')?1:-1)));
+  if(it.multi&&l.qty>0)it.lines.forEach(x=>{if(x!==l&&(l.whole||x.whole))x.qty=0;});
+  if(it.multi)renderCart();else{r.querySelector('.qty b').textContent=l.qty;updateSums();}saveCart();}});
+$('#itrans').addEventListener('input',()=>{updateSums();saveCart();});$('#idisc').addEventListener('input',()=>{updateSums();saveCart();});$('#icust').addEventListener('input',saveCart);
+async function searchInv(){const q=norm($('#isearch').value),box=$('#ires');if(!q){box.innerHTML='';return[];}const all=(await dbAll()).filter(p=>norm(p.name).includes(q)||norm(p.code).includes(q)).slice(0,6);
+ box.innerHTML=all.map(p=>card(p).replace('class="item"','class="item res"')).join('')||'<p class="muted">ما فيه نتيجة. جرّب بند حر.</p>';
+ box.querySelectorAll('.res').forEach(e=>e.onclick=()=>{addProduct(all.find(p=>p.id===e.dataset.id));});return all;}
+function addProduct(p){cart.push(itemFromProduct(p));$('#isearch').value='';$('#ires').innerHTML='';renderCart();saveCart();toast('تمت الإضافة: '+(p.name||p.code));}
+$('#isearch').oninput=searchInv;$('#isearch').addEventListener('keydown',async e=>{if(e.key==='Enter'){const r=await searchInv();if(r.length===1)addProduct(r[0]);}});
+$('#addFree').onclick=()=>{cart.push({free:true,name:'',code:'',multi:false,lines:[{label:'',code:'',price:'',qty:1}]});renderCart();saveCart();};
+$('#invNew').onclick=()=>{if(cart.length&&!confirm('بدء فاتورة جديدة؟ ستُمسح البنود الحالية.'))return;cart=[];['icust','itrans','idisc','inv'].forEach(i=>$('#'+i).value='');renderCart();saveCart();};
+$('#genInv').onclick=()=>{const items=[];let free=false;
+ cart.forEach(it=>{const ls=it.lines.filter(l=>(l.qty|0)>0);if(!ls.length)return;items.push({title:it.free?(ls[0].label||'بند'):it.name,code:it.code,multi:it.multi,lines:ls});
+  const nw=it.lines.filter(l=>!l.whole);if(it.offer&&(it.lines.some(l=>l.whole&&l.qty>0)||(nw.length&&nw.every(l=>l.qty>0))))free=true;});
+ if(!items.length)return toast('اختر بنداً واحداً على الأقل');
+ if(items.some(i=>i.lines.some(l=>parsePrice(l.price)===null)))toast('تنبيه: بعض البنود بدون سعر');
+ $('#inv').value=buildInvoiceFull({customer:$('#icust').value,items,discount:$('#idisc').value,transport:$('#itrans').value,freeTransport:free}).text;saveCart();};
+function loadCart(){try{const d=JSON.parse(localStorage.getItem('cart')||'null');if(!d)return;cart=d.cart||[];$('#icust').value=d.cust||'';$('#itrans').value=d.trans||'';$('#idisc').value=d.disc||'';}catch{}}
 // ---------- backup ----------
 $('#exp').onclick=async()=>{const all=await dbAll();const b=new Blob([JSON.stringify({app:'asala',version:1,exported:Date.now(),products:all})],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='asala-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('تم التصدير ('+all.length+' منتج)');};
@@ -154,7 +181,7 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=
  let add=0,upd=0,skip=0;const cu=await dbAll(),byId=new Map(cu.map(p=>[p.id,p]));
  for(const p of d.products){const ex=byId.get(p.id)||cu.find(x=>norm(x.code)&&norm(x.code)===norm(p.code));
   if(!ex){await dbPut(p);add++;}else if((p.updated||0)>(ex.updated||0)){await dbPut({...p,id:ex.id});upd++;}else skip++;}
- toast(`استيراد: جديد ${add} • محدّث ${upd} • متجاهَل ${skip}`);renderList();}catch{toast('ملف النسخة الاحتياطية غير صالح');}e.target.value='';};
+ toast(`استيراد: جديد ${add} • محدّث ${upd} • متجاهَل ${skip}`);renderList();refreshHome();}catch{toast('ملف النسخة الاحتياطية غير صالح');}e.target.value='';};
 // ---------- settings ----------
 function loadSet(){$('#key').value=localStorage.getItem('gkey')||'';$('#model').value=localStorage.getItem('gmodel')||'';}
 $('#saveSet').onclick=()=>{localStorage.setItem('gkey',$('#key').value.trim());const m=$('#model').value.trim();if(m)localStorage.setItem('gmodel',m);else localStorage.removeItem('gmodel');localStorage.removeItem('gml');bad.clear();toast('تم حفظ الإعدادات ✅');};
@@ -172,6 +199,6 @@ addEventListener('online',net);addEventListener('offline',net);
 const sel=$('[name=type]');sel.innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
 $('#types').innerHTML=TYPES.map(t=>`<button type="button" class="chip" data-v="${t}">${t}</button>`).join('');
 $$('#types .chip').forEach(c=>c.onclick=()=>{sel.value=c.dataset.v;sel.dispatchEvent(new Event('change'));saveDraft();});
-buildFilters();
-openDB().then(async()=>{loadSet();net();syncChips();await restoreDraft();go('home');});
+buildFilters();loadCart();
+openDB().then(async()=>{loadSet();net();syncChips();renderPub();renderParts();await restoreDraft();renderCart();go('home');});
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

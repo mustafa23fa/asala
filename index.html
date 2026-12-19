@@ -20,17 +20,24 @@
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
 <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/></symbol>
 <symbol id="i-ref" viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5"/><path d="M19 10a7 7 0 00-12-3M5 14a7 7 0 0012 3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h0"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
 </svg>
-<header class="top"><img src="emblem.jpg" alt=""><div class="tt"><h1>الأصالة للأثاث</h1><small>مدير التسويق</small></div><span id="net" class="pill"></span></header>
+<header class="top"><img src="emblem.jpg" alt=""><div class="tt"><h1>الأصالة للأثاث</h1><small>مدير التسويق</small></div><span id="net" class="pill"></span><button class="gear" data-go="settings" aria-label="الإعدادات"><svg class="ic"><use href="#i-set"/></svg></button></header>
 <div id="jobbar" hidden><i class="spin"></i><span id="jobtxt"></span><b id="jobtime"></b><button id="jobcancel">إلغاء</button></div>
 <main>
 <section id="home" class="view">
  <div class="hero"><img src="logo.jpg" alt="الأصالة للأثاث"></div>
- <div class="stats"><div><b id="cnt">0</b><span>منتج محفوظ</span></div><div><b id="cntPosts">0</b><span>منشور جاهز</span></div></div>
- <button class="tile main" id="homeAdd"><span class="ico"><svg class="ic"><use href="#i-plus"/></svg></span><span><b>إضافة منتج جديد</b><small>صوّر اللوحة ودع الذكاء الاصطناعي يقرأها</small></span></button>
- <div class="grid2"><button class="tile" data-go="archive"><span class="ico"><svg class="ic"><use href="#i-archive"/></svg></span><span><b>الأرشيف</b></span></button>
- <button class="tile" data-go="settings"><span class="ico"><svg class="ic"><use href="#i-set"/></svg></span><span><b>الإعدادات</b></span></button></div>
- <h3 class="sec">آخر المنتجات</h3><div id="recent"></div>
+ <div class="stats3">
+  <div class="sc"><svg class="ic"><use href="#i-archive"/></svg><b id="cnt">0</b><span>إجمالي المنتجات</span></div>
+  <div class="sc red"><svg class="ic"><use href="#i-alert"/></svg><b id="cntUnpub">0</b><span>لم تُنشر</span></div>
+  <div class="sc green"><svg class="ic"><use href="#i-check"/></svg><b id="cntPub">0</b><span>منشورة</span></div>
+ </div>
+ <div class="grid2"><button class="tile main" id="homeAdd"><span class="ico"><svg class="ic"><use href="#i-plus"/></svg></span><span><b>منتج جديد</b><small>صوّر اللوحة</small></span></button>
+ <button class="tile gold" data-go="invoice"><span class="ico"><svg class="ic"><use href="#i-receipt"/></svg></span><span><b>فاتورة</b><small>احسب وجهّز</small></span></button></div>
+ <div class="sech"><h3><i class="dot red"></i>منتجات لم تُنشر بعد</h3><span id="unpubN" class="badge">0</span></div><div id="unpub"></div>
+ <div class="sech"><h3>آخر المنتجات</h3></div><div id="recent"></div>
 </section>
 <section id="add" class="view">
  <div class="pagehead"><h2 id="formTitle">منتج جديد</h2><button class="btn ghost sm" id="newp"><svg class="ic"><use href="#i-plus"/></svg>جديد</button></div>
@@ -39,25 +46,36 @@
   <label class="btn ghost"><svg class="ic"><use href="#i-img"/></svg>من المعرض<input type="file" id="galIn" accept="image/*" hidden></label></div>
   <img id="prev" hidden alt=""><button class="btn" id="analyze" hidden><svg class="ic"><use href="#i-spark"/></svg>تحليل الصورة بالذكاء الاصطناعي</button><div id="steps" class="steps"></div></div>
  <div id="dupBox" class="warn" hidden></div>
- <form id="pf" class="card" onsubmit="return false"><div class="step"><i>2</i>بيانات المنتج</div>
+ <form id="pf" class="card" onsubmit="return false"><div class="step"><i>2</i>البيانات الأساسية</div>
   <div class="lbl">نوع المنتج</div><div id="types" class="chips"></div><select name="type" hidden></select>
-  <label class="chk"><input type="checkbox" id="offer"><span>تفعيل عرض النقل والتركيب المجاني (غرف النوم الفردية)</span></label>
   <div class="g2"><label>اسم المنتج<input name="name"></label><label>الكود<input name="code" dir="ltr"></label></div>
-  <div class="g2"><label>السعر (دينار)<input name="price" inputmode="decimal"></label><label>اللون<input name="color"></label></div>
-  <div class="g2"><label>عدد القطع<input name="pieces" inputmode="numeric"></label><label>الشركة المصنعة<input name="maker"></label></div>
-  <label>بلد التصنيع<input name="country"></label>
-  <label>المواصفات<textarea name="specs" rows="3"></textarea></label><label>المكونات<textarea name="components" rows="3"></textarea></label>
-  <label>الأبعاد<textarea name="dims" rows="2"></textarea></label><label>الملاحظات<textarea name="notes" rows="2"></textarea></label>
-  </form>
- <div id="partsCard" class="card" hidden><div class="step"><i>◈</i>قطع الغرفة والحاسبة</div>
-  <div class="row"><button type="button" class="btn ghost sm" id="partAll">تحديد الكل</button><button type="button" class="btn ghost sm" id="partNone">مسح التحديد</button><button type="button" class="btn ghost sm" id="partAdd">+ قطعة</button></div>
-  <div id="parts"></div><div class="totalbox"><span>إجمالي القطع المحددة</span><b id="ptotal">0</b></div><div id="pwarn" class="warn" hidden></div></div>
- <button class="btn" id="save"><svg class="ic"><use href="#i-save"/></svg>حفظ المنتج</button><button class="btn danger" id="del" hidden><svg class="ic"><use href="#i-trash"/></svg>حذف المنتج</button>
+  <div class="g2"><label>السعر الكامل (دينار)<input name="price" inputmode="decimal"></label><label>اللون<input name="color"></label></div>
+  <label class="chk"><input type="checkbox" id="offer"><span>عرض النقل والتركيب المجاني (للغرف الفردية)</span></label>
+  <details class="more"><summary>تفاصيل إضافية</summary>
+   <div class="g2"><label>عدد القطع<input name="pieces" inputmode="numeric"></label><label>الشركة المصنعة<input name="maker"></label></div>
+   <label>بلد التصنيع<input name="country"></label>
+   <label>المواصفات<textarea name="specs" rows="3"></textarea></label><label>المكونات<textarea name="components" rows="3"></textarea></label>
+   <label>الأبعاد<textarea name="dims" rows="2"></textarea></label><label>الملاحظات<textarea name="notes" rows="2"></textarea></label></details>
+ </form>
+ <details id="partsCard" class="card more"><summary>بنود المنتج وأسعارها (للفاتورة)</summary>
+  <p class="muted">للغرف الفردية وأي منتج له قطع بأسعار منفصلة.</p><div id="parts"></div><button type="button" class="btn ghost" id="partAdd"><svg class="ic"><use href="#i-plus"/></svg>إضافة بند</button></details>
+ <button type="button" id="pubBtn" class="pubbtn no"></button>
  <div class="card"><div class="step"><i>3</i>المحتوى التسويقي</div>
-  <div class="tabs"><button class="on" data-tab="panelPost"><svg class="ic"><use href="#i-edit"/></svg>منشور فيسبوك</button><button data-tab="panelMsg"><svg class="ic"><use href="#i-chat"/></svg>رسالة السعر</button><button data-tab="panelInv" hidden><svg class="ic"><use href="#i-archive"/></svg>فاتورة</button></div>
-  <div id="panelPost" class="panel on"><button class="btn gold" id="genPost"><svg class="ic"><use href="#i-spark"/></svg>اكتب المنشور</button><textarea id="post" rows="9" placeholder="سيظهر المنشور هنا"></textarea><button class="btn ghost" data-copy="post"><svg class="ic"><use href="#i-copy"/></svg>نسخ المنشور</button></div>
-  <div id="panelMsg" class="panel"><button class="btn gold" id="genMsg"><svg class="ic"><use href="#i-chat"/></svg>جهّز رسالة السعر</button><textarea id="msg" rows="11" placeholder="ستظهر الرسالة هنا"></textarea><button class="btn ghost" data-copy="msg"><svg class="ic"><use href="#i-copy"/></svg>نسخ الرسالة</button></div>
-  <div id="panelInv" class="panel"><button class="btn gold" id="genInv"><svg class="ic"><use href="#i-spark"/></svg>جهّز الفاتورة من القطع المحددة</button><textarea id="inv" rows="14" placeholder="ستظهر الفاتورة هنا"></textarea><button class="btn ghost" data-copy="inv"><svg class="ic"><use href="#i-copy"/></svg>نسخ الفاتورة</button></div></div>
+  <div class="tabs"><button class="on" data-tab="panelPost"><svg class="ic"><use href="#i-edit"/></svg>منشور فيسبوك</button><button data-tab="panelMsg"><svg class="ic"><use href="#i-chat"/></svg>رسالة السعر</button></div>
+  <div id="panelPost" class="panel on"><button class="btn gold" id="genPost"><svg class="ic"><use href="#i-spark"/></svg>اكتب المنشور</button><textarea id="post" rows="10" placeholder="سيظهر المنشور هنا"></textarea><button class="btn ghost" data-copy="post"><svg class="ic"><use href="#i-copy"/></svg>نسخ المنشور</button></div>
+  <div id="panelMsg" class="panel"><button class="btn gold" id="genMsg"><svg class="ic"><use href="#i-chat"/></svg>جهّز رسالة السعر</button><textarea id="msg" rows="11" placeholder="ستظهر الرسالة هنا"></textarea><button class="btn ghost" data-copy="msg"><svg class="ic"><use href="#i-copy"/></svg>نسخ الرسالة</button></div></div>
+</section>
+<section id="invoice" class="view">
+ <div class="pagehead"><h2>الفاتورة</h2><button class="btn ghost sm" id="invNew"><svg class="ic"><use href="#i-plus"/></svg>جديدة</button></div>
+ <div class="card"><div class="step"><i>1</i>إضافة بنود</div>
+  <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="isearch" placeholder="اكتب كود المنتج أو اسمه"></div><div id="ires"></div>
+  <button class="btn ghost" id="addFree"><svg class="ic"><use href="#i-plus"/></svg>بند حر (غير موجود في الأرشيف)</button></div>
+ <div id="cart"></div>
+ <div class="card"><div class="step"><i>2</i>الحساب</div>
+  <label>اسم الزبون (اختياري)<input id="icust"></label>
+  <div class="g2"><label>قيمة النقل والتركيب<input id="itrans" inputmode="decimal" placeholder="0"></label><label>تخفيض (اختياري)<input id="idisc" inputmode="decimal" placeholder="0"></label></div>
+  <div class="sumbox"><div><span>مجموع البنود</span><b id="sSub">0</b></div><div id="rDisc" hidden><span>التخفيض</span><b id="sDisc">0</b></div><div id="rTrans" hidden><span>النقل والتركيب</span><b id="sTrans">0</b></div><div class="grand"><span>الإجمالي</span><b id="sTot">0 دينار</b></div></div></div>
+ <div class="card"><div class="step"><i>3</i>رسالة الفاتورة</div><button class="btn gold" id="genInv"><svg class="ic"><use href="#i-receipt"/></svg>جهّز الفاتورة</button><textarea id="inv" rows="14" placeholder="ستظهر الفاتورة هنا"></textarea><button class="btn ghost" data-copy="inv"><svg class="ic"><use href="#i-copy"/></svg>نسخ الفاتورة</button></div>
 </section>
 <section id="archive" class="view">
  <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="ابحث بالاسم أو الكود"></div>
@@ -71,6 +89,7 @@
  <button class="btn ghost" id="listModels"><svg class="ic"><use href="#i-ref"/></svg>عرض النماذج المتاحة</button>
  <button class="btn" id="saveSet"><svg class="ic"><use href="#i-save"/></svg>حفظ</button><button class="btn gold" id="testKey"><svg class="ic"><use href="#i-plug"/></svg>اختبار الاتصال</button><div id="setOut" class="steps"></div></div></section>
 </main>
+<div class="savebar"><button class="btn" id="save"><svg class="ic"><use href="#i-save"/></svg>حفظ المنتج</button><button class="btn danger ic-only" id="del" hidden aria-label="حذف"><svg class="ic"><use href="#i-trash"/></svg></button></div>
 <nav><button data-go="home"><svg class="ic"><use href="#i-home"/></svg><small>الرئيسية</small></button><button data-go="archive"><svg class="ic"><use href="#i-archive"/></svg><small>الأرشيف</small></button>
-<button class="fab" data-go="add" aria-label="إضافة"><svg class="ic"><use href="#i-plus"/></svg></button><button data-go="settings"><svg class="ic"><use href="#i-set"/></svg><small>Gemini</small></button></nav>
+<button class="fab" data-go="add" aria-label="إضافة"><svg class="ic"><use href="#i-plus"/></svg></button><button data-go="invoice"><svg class="ic"><use href="#i-receipt"/></svg><small>الفاتورة</small></button></nav>
 <div id="toast"></div><script src="util.js"></script><script src="app.js"></script></body></html>
