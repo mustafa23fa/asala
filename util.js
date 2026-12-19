@@ -19,3 +19,10 @@ const BR=[/بيانو|piano/i,/بيقنش|بيكنش|بيكينش|bekenş|bekens
 const isBrand=m=>BR.some(r=>r.test(m||''));
 const isTR=c=>/تركيا|تركي|turk|türk/i.test(c||'');
 if(typeof module!=='undefined')Object.assign(module.exports,{strip,cleanCode,isBrand,isTR});
+function sumParts(parts){const s=(parts||[]).reduce((a,p)=>a+(Number(p.qty)||0)*(parsePrice(p.price)||0),0);return Math.round(s*1000)/1000;}
+function buildInvoice(room,sel,offer){const v=x=>(x&&String(x).trim())||'******';
+ const lines=sel.map((p,i)=>{const pr=parsePrice(p.price),q=Number(p.qty)||1;
+  return `${i+1}) ${v(p.name)}${p.code?' — '+String(p.code).trim():''}\n   ${q} × ${fmtPrice(p.price)} = ${pr===null?'******':fmtPrice(String(Math.round(pr*q*1000)/1000))} دينار`;}).join('\n');
+ let t=`🧾 فاتورة / عرض سعر\nالأصالة للأثاث\n\nالغرفة: ${v(room.name)}\nكود الغرفة: ${v(room.code)}\n\nالقطع المطلوبة:\n${lines}\n\n━━━━━━━━━━\n💰 الإجمالي: ${fmtPrice(String(sumParts(sel)))} دينار\n\nمتوفرة خدمة الحجز لدينا.\n\nللحجز يرجى التواصل عبر واتساب:\n0923070015\n\nوإرسال:\n- الاسم الكامل.\n- رقم الهاتف.\n- العنوان.\n\nملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
+ if(offer)t+='\n\n🚚 نقل وتركيب مجاني داخل طرابلس عند شراء الغرفة كاملة.';return t;}
+if(typeof module!=='undefined')Object.assign(module.exports,{sumParts,buildInvoice});
