@@ -34,6 +34,7 @@
   <div class="sc red"><svg class="ic"><use href="#i-alert"/></svg><b id="cntUnpub">0</b><span>لم تُنشر</span></div>
   <div class="sc green"><svg class="ic"><use href="#i-check"/></svg><b id="cntPub">0</b><span>منشورة</span></div>
  </div>
+ <div id="bkBanner" class="warn bk" hidden><span id="bkTxt"></span><button class="btn sm" id="bkNow">نسخة الآن</button></div>
  <div class="grid2"><button class="tile main" id="homeAdd"><span class="ico"><svg class="ic"><use href="#i-plus"/></svg></span><span><b>منتج جديد</b><small>صوّر اللوحة</small></span></button>
  <button class="tile gold" data-go="invoice"><span class="ico"><svg class="ic"><use href="#i-receipt"/></svg></span><span><b>فاتورة</b><small>احسب وجهّز</small></span></button></div>
  <div class="sech"><h3><i class="dot red"></i>منتجات لم تُنشر بعد</h3><span id="unpubN" class="badge">0</span></div><div id="unpub"></div>
@@ -44,7 +45,7 @@
  <div class="card"><div class="step"><i>1</i>صورة اللوحة</div>
   <div class="row"><label class="btn gold"><svg class="ic"><use href="#i-cam"/></svg>تصوير<input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
   <label class="btn ghost"><svg class="ic"><use href="#i-img"/></svg>من المعرض<input type="file" id="galIn" accept="image/*" hidden></label></div>
-  <img id="prev" hidden alt=""><button class="btn" id="analyze" hidden><svg class="ic"><use href="#i-spark"/></svg>تحليل الصورة بالذكاء الاصطناعي</button><div id="steps" class="steps"></div></div>
+  <img id="prev" hidden alt=""><p class="muted" id="zhint" hidden>اضغط على الصورة لتكبيرها</p><button class="btn" id="analyze" hidden><svg class="ic"><use href="#i-spark"/></svg>تحليل الصورة بالذكاء الاصطناعي</button><div id="steps" class="steps"></div></div>
  <div id="dupBox" class="warn" hidden></div>
  <form id="pf" class="card" onsubmit="return false"><div class="step"><i>2</i>البيانات الأساسية</div>
   <div class="lbl">نوع المنتج</div><div id="types" class="chips"></div><select name="type" hidden></select>
@@ -62,7 +63,7 @@
  <button type="button" id="pubBtn" class="pubbtn no"></button>
  <div class="card"><div class="step"><i>3</i>المحتوى التسويقي</div>
   <div class="tabs"><button class="on" data-tab="panelPost"><svg class="ic"><use href="#i-edit"/></svg>منشور فيسبوك</button><button data-tab="panelMsg"><svg class="ic"><use href="#i-chat"/></svg>رسالة السعر</button></div>
-  <div id="panelPost" class="panel on"><button class="btn gold" id="genPost"><svg class="ic"><use href="#i-spark"/></svg>اكتب المنشور</button><textarea id="post" rows="10" placeholder="سيظهر المنشور هنا"></textarea><button class="btn ghost" data-copy="post"><svg class="ic"><use href="#i-copy"/></svg>نسخ المنشور</button></div>
+  <div id="panelPost" class="panel on"><button class="btn gold" id="genPost"><svg class="ic"><use href="#i-spark"/></svg>اكتب المنشور</button><div id="pvars" class="chips"></div><textarea id="post" rows="10" placeholder="سيظهر المنشور هنا"></textarea><button class="btn ghost" data-copy="post"><svg class="ic"><use href="#i-copy"/></svg>نسخ المنشور</button></div>
   <div id="panelMsg" class="panel"><button class="btn gold" id="genMsg"><svg class="ic"><use href="#i-chat"/></svg>جهّز رسالة السعر</button><textarea id="msg" rows="11" placeholder="ستظهر الرسالة هنا"></textarea><button class="btn ghost" data-copy="msg"><svg class="ic"><use href="#i-copy"/></svg>نسخ الرسالة</button></div></div>
 </section>
 <section id="invoice" class="view">
@@ -77,6 +78,19 @@
   <div class="sumbox"><div><span>مجموع البنود</span><b id="sSub">0</b></div><div id="rDisc" hidden><span>التخفيض</span><b id="sDisc">0</b></div><div id="rTrans" hidden><span>النقل والتركيب</span><b id="sTrans">0</b></div><div class="grand"><span>الإجمالي</span><b id="sTot">0 دينار</b></div></div></div>
  <div class="card"><div class="step"><i>3</i>رسالة الفاتورة</div><button class="btn gold" id="genInv"><svg class="ic"><use href="#i-receipt"/></svg>جهّز الفاتورة</button><textarea id="inv" rows="14" placeholder="ستظهر الفاتورة هنا"></textarea><button class="btn ghost" data-copy="inv"><svg class="ic"><use href="#i-copy"/></svg>نسخ الفاتورة</button></div>
 </section>
+<section id="studio" class="view">
+ <div class="pagehead"><h2>استوديو الصور</h2></div>
+ <div class="card"><div class="step"><i>1</i>التمبلت</div>
+  <div class="tplrow"><div class="tplbox"><img id="tplPrev" alt=""></div><div class="tplbtn"><label class="btn ghost sm">تغيير التمبلت<input type="file" id="tplFile" accept="image/png" hidden></label><button class="btn ghost sm" id="tplReset">الافتراضي</button></div></div>
+  <label>حجم التمبلت: <b id="vScale">100</b>%<input type="range" id="stScale" min="40" max="100" value="100"></label>
+  <label>الشفافية: <b id="vOp">100</b>%<input type="range" id="stOp" min="30" max="100" value="100"></label></div>
+ <div class="card"><div class="step"><i>2</i>الصور</div>
+  <label class="btn gold"><svg class="ic"><use href="#i-img"/></svg>اختيار الصور (عدة صور معاً)<input type="file" id="stPick" accept="image/*" multiple hidden></label>
+  <p class="muted" id="stCount">لم تختر صوراً بعد</p><div id="stPrev" class="stprev"></div>
+  <div class="g2"><label>حجم الصورة الناتجة<select id="stSize"><option value="1080">1080</option><option value="1600">1600</option><option value="2048">2048 (موصى به)</option><option value="2400">2400</option><option value="0">الحجم الأصلي</option></select></label><label>صور في كل مجموعة<input type="number" id="stBatch" value="10" min="1" max="30" inputmode="numeric"></label></div>
+  <button class="btn" id="stRun"><svg class="ic"><use href="#i-spark"/></svg>تركيب التمبلت على كل الصور</button><div class="bar"><i id="stBar"></i></div></div>
+ <div class="card" id="stResCard" hidden><div class="step"><i>3</i>النتيجة</div><div id="stOutBox"></div></div>
+</section>
 <section id="archive" class="view">
  <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="ابحث بالاسم أو الكود"></div>
  <div id="ftypes" class="chips scroll"></div><div id="list"></div>
@@ -87,9 +101,14 @@
  <p class="warn">يُحفظ المفتاح على هذا الجهاز فقط. لا تشاركه مع أحد، ومن يصل لهاتفك قد يصل للمفتاح. التطبيق يتصل مباشرة بـ Google بدون خادم وسيط.</p>
  <label>النموذج (فارغ = اختيار تلقائي الأنسب والأسرع)<input id="model" list="models" dir="ltr" placeholder="تلقائي"></label><datalist id="models"></datalist>
  <button class="btn ghost" id="listModels"><svg class="ic"><use href="#i-ref"/></svg>عرض النماذج المتاحة</button>
- <button class="btn" id="saveSet"><svg class="ic"><use href="#i-save"/></svg>حفظ</button><button class="btn gold" id="testKey"><svg class="ic"><use href="#i-plug"/></svg>اختبار الاتصال</button><div id="setOut" class="steps"></div></div></section>
+ <button class="btn" id="saveSet"><svg class="ic"><use href="#i-save"/></svg>حفظ</button><button class="btn gold" id="testKey"><svg class="ic"><use href="#i-plug"/></svg>اختبار الاتصال</button><div id="setOut" class="steps"></div></div>
+ <div class="card"><div class="step"><i><svg class="ic"><use href="#i-save"/></svg></i>حماية البيانات</div>
+  <p id="bkInfo" class="muted"></p><p id="persistInfo" class="muted"></p><button class="btn gold" id="shareBk"><svg class="ic"><use href="#i-up"/></svg>مشاركة نسخة احتياطية الآن</button></div>
+ <div class="card"><div class="step"><i><svg class="ic"><use href="#i-alert"/></svg></i>سجل الأخطاء</div>
+  <button class="btn ghost" id="showLog">عرض السجل</button><textarea id="logBox" rows="8" hidden readonly dir="ltr"></textarea><button class="btn ghost" id="copyLog" hidden>نسخ السجل</button><button class="btn ghost" id="clearLog">مسح السجل</button></div></section>
 </main>
 <div class="savebar"><button class="btn" id="save"><svg class="ic"><use href="#i-save"/></svg>حفظ المنتج</button><button class="btn danger ic-only" id="del" hidden aria-label="حذف"><svg class="ic"><use href="#i-trash"/></svg></button></div>
 <nav><button data-go="home"><svg class="ic"><use href="#i-home"/></svg><small>الرئيسية</small></button><button data-go="archive"><svg class="ic"><use href="#i-archive"/></svg><small>الأرشيف</small></button>
-<button class="fab" data-go="add" aria-label="إضافة"><svg class="ic"><use href="#i-plus"/></svg></button><button data-go="invoice"><svg class="ic"><use href="#i-receipt"/></svg><small>الفاتورة</small></button></nav>
+<button class="fab" data-go="add" aria-label="إضافة"><svg class="ic"><use href="#i-plus"/></svg></button><button data-go="invoice"><svg class="ic"><use href="#i-receipt"/></svg><small>الفاتورة</small></button><button data-go="studio"><svg class="ic"><use href="#i-img"/></svg><small>الصور</small></button></nav>
+<div id="zoom" hidden><button id="zclose">✕</button><div class="zbox"><img id="zimg" alt=""></div></div>
 <div id="toast"></div><script src="util.js"></script><script src="app.js"></script></body></html>

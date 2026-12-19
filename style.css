@@ -58,3 +58,12 @@ nav{position:fixed;bottom:12px;inset-inline:14px;z-index:20;display:flex;align-i
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:#b99aa0;font:600 11px Cairo,sans-serif;padding:6px 14px;border-radius:16px}nav button.on{color:var(--gold2);background:#ffffff14}
 nav .fab{width:56px;height:56px;border-radius:50%;margin-top:-30px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--deep);border:3px solid var(--deep);padding:0;justify-content:center;box-shadow:0 6px 16px #0007}.fab .ic{width:28px;height:28px;stroke-width:2.4}
 #toast{position:fixed;bottom:170px;inset-inline:18px;background:var(--deep);color:#fff;padding:12px;border-radius:14px;text-align:center;display:none;z-index:30;border:1px solid var(--gold)}
+
+select{display:block;width:100%;margin-top:5px;padding:12px 10px;border:1.5px solid var(--line);border-radius:14px;font:inherit;font-size:14px;background:#fffdf9;color:var(--ink)}
+input[type=range]{padding:0;height:34px;accent-color:var(--red)}nav button{padding:6px 9px}
+.tplrow{display:flex;gap:12px;align-items:center}.tplbox{flex:1;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px;border-radius:12px;border:1.5px solid var(--gold);overflow:hidden}.tplbox img{display:block;width:100%}.tplbtn{width:130px;display:flex;flex-direction:column;gap:8px}.tplbtn .btn{width:100%}
+.stprev canvas{width:100%;border-radius:14px;border:1.5px solid var(--gold);margin-top:8px}.bar{height:8px;background:var(--bg);border-radius:8px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--ok2));transition:width .2s}
+.okline{background:#e1f4e7;color:var(--ok);font-weight:700;padding:10px 12px;border-radius:14px;margin-bottom:8px}.grp{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:14px;padding:8px 10px;margin:6px 0}.grp b{flex:1;font-size:13px}.grp .btn{width:auto;flex:none}
+.bk{display:flex;align-items:center;gap:10px;justify-content:space-between}.bk .btn{width:auto;margin:0;flex:none}
+#zoom{position:fixed;inset:0;background:#000;z-index:60}#zoom[hidden]{display:none}.zbox{position:absolute;inset:0;overflow:auto}.zbox img{display:block;max-width:100%;margin:auto;min-height:100%;object-fit:contain}.zbox img.big{max-width:none;width:260%;min-height:0}#zclose{position:fixed;top:14px;inset-inline-start:14px;z-index:61;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--gold);background:#000a;color:#fff;font-size:18px}
+#prev{cursor:zoom-in}
