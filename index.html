@@ -40,6 +40,7 @@
   <button class="tile gold" data-go="invoice"><span class="ico"><svg class="ic"><use href="#i-receipt"/></svg></span><span><b>فاتورة</b><small>احسب وجهّز</small></span></button>
   <button class="tile" data-go="studio"><span class="ico"><svg class="ic"><use href="#i-img"/></svg></span><span><b>استوديو الصور</b><small>تمبلت للكل</small></span></button>
   <button class="tile" data-go="archive"><span class="ico"><svg class="ic"><use href="#i-archive"/></svg></span><span><b>الأرشيف</b><small>كل المنتجات</small></span></button>
+  <button class="tile ed-tile" data-go="editor"><span class="ico"><svg class="ic"><use href="#i-spark"/></svg></span><span><b>محرر الصور الذكي</b><small>رفع ومعاينة صور الأثاث</small></span></button>
  </div>
  <div class="sech"><h3><i class="dot red"></i>منتجات لم تُنشر بعد</h3><span id="unpubN" class="badge">0</span></div><div id="unpub"></div>
  <div class="sech"><h3>آخر المنتجات</h3></div><div id="recent"></div>
@@ -101,6 +102,10 @@
   <button class="btn" id="stRun"><svg class="ic"><use href="#i-spark"/></svg>تركيب التمبلت على كل الصور</button><div class="bar"><i id="stBar"></i></div></div>
  <div class="card" id="stResCard" hidden><div class="step"><i>3</i>النتيجة</div><div id="stOutBox"></div></div>
 </section>
+<section id="editor" class="view">
+ <div class="pagehead"><h2>محرر الصور الذكي</h2><button type="button" class="btn ghost sm" id="edClear" hidden>حذف الكل</button></div>
+ <div class="card"><label class="btn gold"><svg class="ic"><use href="#i-img"/></svg>رفع الصور<input type="file" id="edPick" accept="image/*" multiple hidden></label><p class="muted" id="edCount"></p><div id="edList" class="ed-grid"></div></div>
+</section>
 <section id="product" class="view">
  <div class="pagehead"><button class="btn ghost sm" id="pBack">رجوع ›</button><span id="pPub" class="st"></span></div>
  <div class="gal"><img id="gMain" alt=""><div id="gThumbs" class="gthumbs"></div></div>
@@ -131,4 +136,4 @@
 <nav><button data-go="home"><svg class="ic"><use href="#i-home"/></svg><small>الرئيسية</small></button><button data-go="archive"><svg class="ic"><use href="#i-archive"/></svg><small>الأرشيف</small></button>
 <button class="fab" data-go="add" aria-label="إضافة"><svg class="ic"><use href="#i-plus"/></svg></button><button data-go="invoice"><svg class="ic"><use href="#i-receipt"/></svg><small>الفاتورة</small></button><button data-go="studio"><svg class="ic"><use href="#i-img"/></svg><small>الصور</small></button></nav>
 <div id="zoom" hidden><button id="zclose">✕</button><div class="zbox"><img id="zimg" alt=""></div></div>
-<div id="toast"></div><script src="util.js"></script><script src="app.js"></script></body></html>
+<div id="toast"></div><script src="util.js"></script><script src="app.js"></script><script src="editor.js"></script></body></html>
