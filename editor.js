@@ -312,7 +312,7 @@ group=function(list){
 function marks(l){group(l);l.forEach(i=>{i.el.classList.toggle('best',!!i.best);i.el.classList.toggle('sel',!!i.sel);i.el.hidden=false;});}
 count=function(){
  const n=items.filter(i=>i.sel).length,ok=items.some(i=>i.p);marks(items);marks(auList);
- $('#edCount').textContent=items.length?`${items.length} صورة · المختارة ${n} (الإصدار 15)`:'اختر أي عدد من الصور (الإصدار 15)';
+ $('#edCount').textContent=items.length?`${items.length} صورة · المختارة ${n} (الإصدار 16)`:'اختر أي عدد من الصور (الإصدار 16)';
  $('#edClear').hidden=!items.length;$('#edAll').hidden=$('#edStudio').hidden=$('#edAI').hidden=!ok;$('#edDups').hidden=true;
  $('#edAll').textContent=n?'حفظ المختارة':'حفظ الكل';$('#edStudio').textContent=n?'المختارة للتمبلت':'الكل للتمبلت';
  const t=$('#auTpl');if(t){const m=auList.filter(i=>i.sel).length;t.hidden=!auList.length;t.disabled=!m;t.textContent=m?`تركيب التمبلت على ${m} صورة`:'اختر الصور من الدائرة';}
