@@ -1,6 +1,6 @@
 // AI Photo Editor: on-device auto enhance. Originals are never modified, no Gemini calls.
 (()=>{
-const items=[];let busy=false,seq=0,urls=[],open=null;
+const items=[];let busy=false,seq=Date.now(),urls=[],open=null;
 const box=$('#edList');
 document.head.insertAdjacentHTML('beforeend',`<style>
 .ed-tile{grid-column:1/-1}#edList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -11,7 +11,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #edView{position:fixed;inset:0;z-index:60;background:#120306;color:#fff;overflow:auto;padding:14px;text-align:center}#edView[hidden]{display:none}
 #edView .cmp{position:relative;width:fit-content;max-width:100%;margin:auto}#edView .cmp img{display:block;max-width:100%;max-height:62vh}
 #edA{position:absolute;inset:0;width:100%;height:100%}#edR{width:100%;margin:14px 0}</style>`);
-box.insertAdjacentHTML('beforebegin','<button type="button" class="btn" id="edAll" hidden>حفظ كل الصور</button>');
+box.insertAdjacentHTML('beforebegin','<button type="button" class="btn ghost" id="edDups" hidden></button><button type="button" class="btn gold" id="edStudio" hidden>نقل الصور إلى التمبلت</button><button type="button" class="btn" id="edAll" hidden>حفظ كل الصور</button>');
 document.body.insertAdjacentHTML('beforeend',`<div id="edView" hidden><div class="cmp" dir="ltr"><img id="edB" alt="الأصل"><img id="edA" alt="بعد التعديل"></div>
 <input type="range" id="edR" dir="ltr" value="50"><p>حرّك الشريط: اليسار الأصل، اليمين بعد التعديل</p>
 <button type="button" class="btn gold" id="edSave">حفظ الصورة</button><button type="button" class="btn ghost" id="edClose">إغلاق</button></div>`);
@@ -30,31 +30,68 @@ function apply(d,p){
  const s=1+(STYLE.sat-1)*p.k;
  for(let i=0;i<d.length;i+=4){const r=lut[0][d[i]],g=lut[1][d[i+1]],b=lut[2][d[i+2]],y=.3*r+.6*g+.1*b;d[i]=y+(r-y)*s;d[i+1]=y+(g-y)*s;d[i+2]=y+(b-y)*s;}
 }
+// similar-shot detection and sharpness, all on the phone
+async function sig(blob){
+ const bmp=await createImageBitmap(blob),gray=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,w,h);const d=x.getImageData(0,0,w,h).data;return Array.from({length:w*h},(_,i)=>d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1);};
+ const a=gray(17,16),g=gray(256,256),h=[];for(let y=0;y<16;y++)for(let x=0;x<16;x++)h.push(a[y*17+x]>a[y*17+x+1]?1:0);
+ let q=0;for(let i=257;i<g.length-257;i++){const l=4*g[i]-g[i-1]-g[i+1]-g[i-256]-g[i+256];q+=l*l;}bmp.close();return{h,q};
+}
+// marks every shot except the best (or user-chosen) one of each similar set
+function group(list){
+ const sets=[];for(const i of list.filter(i=>i.h)){const g=sets.find(g=>g[0].h.reduce((n,v,k)=>n+(v!==i.h[k]),0)<=36);g?g.push(i):sets.push([i]);}
+ sets.forEach(g=>{const best=g.find(i=>i.star)||g.reduce((a,b)=>b.q>a.q?b:a);g.forEach(i=>{i.dup=i!==best;i.many=g.length>1;});});
+}
+let showDups=false;
+// pictures stay saved until deleted or sent to the template (separate DB, archive untouched)
+const edb=new Promise((res,rej)=>{const r=indexedDB.open('asala-editor',1);r.onupgradeneeded=()=>r.result.createObjectStore('imgs',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const store=async f=>{const d=await edb;return new Promise((res,rej)=>{const t=d.transaction('imgs','readwrite'),q=f(t.objectStore('imgs'));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error);});};
+const keep=it=>store(o=>o.put({id:it.id,file:it.file,p:it.p,star:it.star})).catch(e=>{toast('تعذر حفظ الصور، ربما المساحة ممتلئة');logErr('edStore',e);});
+function add(o){const it={...o,el:document.createElement('figure')};it.el.dataset.id=it.id;items.push(it);box.appendChild(it.el);paint(it);return it;}
+function clearAll(){items.forEach(i=>i.url&&URL.revokeObjectURL(i.url));items.length=0;box.innerHTML='';count();store(o=>o.clear()).catch(e=>logErr('edStore',e));}
+// tilt from long near-vertical lines; returns 0 when not confident
+function tilt(bmp){
+ const k=600/Math.max(bmp.width,bmp.height),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k),c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,w,h);const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h),pts=[];
+ for(let i=0;i<w*h;i++)g[i]=d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1;
+ for(let y=1;y<h-1;y++)for(let X=1;X<w-1;X++){const i=y*w+X,gx=g[i-w+1]+2*g[i+1]+g[i+w+1]-g[i-w-1]-2*g[i-1]-g[i+w-1],gy=g[i+w-1]+2*g[i+w]+g[i+w+1]-g[i-w-1]-2*g[i-w]-g[i-w+1];
+  if(Math.abs(gx)>40&&Math.abs(gx)>3*Math.abs(gy))pts.push(X,y);}
+ if(pts.length<400)return 0;
+ const sc=[];let best=0,ba=0;
+ for(let a=-8;a<=8;a+=.25){const t=Math.tan(a*Math.PI/180),bin=new Float32Array(w+2*h);for(let i=0;i<pts.length;i+=2)bin[Math.round(pts[i]-pts[i+1]*t)+h]++;
+  let v=0;for(const n of bin)v+=n*n;sc.push(v);if(v>best){best=v;ba=a;}}
+ const mid=sc.sort((a,b)=>a-b)[sc.length>>1];
+ return best/mid>1.12&&Math.abs(ba)>=.5&&Math.abs(ba)<=6?ba:0;
+}
 // p: undefined = analyze and apply, null = original
 async function render(file,max,p,q=.9){
  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
  const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
- const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,c.width,c.height);bmp.close();
- if(p!==null){const im=x.getImageData(0,0,c.width,c.height);p=p||analyze(im.data);apply(im.data,p);x.putImageData(im,0,0);}
+ const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';
+ const a=p===null?0:p?p.a||0:tilt(bmp),r=Math.abs(a)*Math.PI/180,W=c.width,H=c.height,z=Math.cos(r)+Math.sin(r)*Math.max(W/H,H/W);
+ x.translate(W/2,H/2);x.rotate(a*Math.PI/180);x.scale(z,z);x.drawImage(bmp,-W/2,-H/2,W,H);x.setTransform(1,0,0,1,0,0);bmp.close();
+ if(p!==null){const im=x.getImageData(0,0,c.width,c.height);p=p||{...analyze(im.data),a};apply(im.data,p);x.putImageData(im,0,0);}
  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));c.width=c.height=0;
  if(!blob)throw new Error('toBlob failed');return{blob,p};
 }
 function count(){
  const ok=items.filter(i=>i.p).length;
- $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 4)`:'اختر أي عدد من الصور (الإصدار 4)';
- $('#edClear').hidden=!items.length;$('#edAll').hidden=!ok;
+ $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 7)`:'اختر أي عدد من الصور (الإصدار 7)';
+ $('#edClear').hidden=!items.length;$('#edAll').hidden=$('#edStudio').hidden=!ok;
+ group(items);const n=items.filter(i=>i.dup).length;
+ items.forEach(i=>{i.el.hidden=i.dup&&!showDups;const t=i.el.querySelector('.tag2');if(t)t.innerHTML=!i.many?'':i.dup?'متكررة <button type="button" data-act="star">اعتمدها</button>':'⭐ المرشحة';});
+ $('#edDups').hidden=!n;$('#edDups').textContent=showDups?'إخفاء المتكررات':`عرض المتكررات (${n})`;
 }
 function paint(it){
  it.el.className='ed-item';
- it.el.innerHTML=`${it.url?`<img src="${it.url}" alt="" loading="lazy">`:'<div class="ed-ph"></div>'}<button type="button" aria-label="حذف">✕</button>
- <figcaption><b>${it.failed?'تعذرت قراءتها':it.p?'تم التعديل، اضغط للمقارنة':'جاري التعديل…'}</b><br>${it.p?esc(it.p.note):''}</figcaption>`;count();
+ it.el.innerHTML=`${it.url?`<img src="${it.url}" alt="" loading="lazy">`:'<div class="ed-ph"></div>'}<button type="button" aria-label="حذف" data-act="del">✕</button>
+ <figcaption><b>${it.failed?'تعذرت قراءتها':it.p?'تم التعديل، اضغط للمقارنة':'جاري التعديل…'}</b><br>${it.p?esc(it.p.note)+(it.p.a?`، تعديل ميلان ${Math.abs(it.p.a)}°`:'، بدون تدوير'):''}<div class="tag2"></div></figcaption>`;count();
 }
 async function pump(){
  if(busy)return;busy=true;let it;
- while((it=items.find(i=>!i.p&&!i.failed))){
-  try{const r=await render(it.file,420);it.p=r.p;it.url=URL.createObjectURL(r.blob);}catch(e){it.failed=true;logErr('editor',e);}
-  if(items.includes(it))paint(it);else if(it.url)URL.revokeObjectURL(it.url);
+ while((it=items.find(i=>!i.url&&!i.failed))){
+  try{const r=await render(it.file,420,it.p);it.p=r.p;it.url=URL.createObjectURL(r.blob);Object.assign(it,await sig(r.blob));}catch(e){it.failed=true;logErr('editor',e);}
+  if(items.includes(it)){paint(it);if(!it.failed)await keep(it);}else if(it.url)URL.revokeObjectURL(it.url);
  }
  busy=false;
 }
@@ -63,10 +100,11 @@ async function save(it){
  a.href=URL.createObjectURL(blob);a.download=it.file.name.replace(/\.[^.]+$/,'')+'-asala.jpg';
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-$('#edPick').onchange=e=>{[...e.target.files].forEach(file=>{const it={id:++seq,file,el:document.createElement('figure')};it.el.dataset.id=it.id;items.push(it);box.appendChild(it.el);paint(it);});e.target.value='';pump();};
+$('#edPick').onchange=e=>{[...e.target.files].forEach(file=>keep(add({id:++seq,file})));e.target.value='';pump();};
 box.onclick=async e=>{
  const el=e.target.closest('.ed-item');if(!el)return;const it=items.find(i=>i.id===+el.dataset.id);
- if(e.target.tagName==='BUTTON'){if(it.url)URL.revokeObjectURL(it.url);items.splice(items.indexOf(it),1);el.remove();count();return;}
+ if(e.target.dataset.act==='star'){items.forEach(i=>{if(i!==it&&i.h&&it.h.reduce((n,v,k)=>n+(v!==i.h[k]),0)<=36){i.star=false;keep(i);}});it.star=true;keep(it);count();return;}
+ if(e.target.tagName==='BUTTON'){if(it.url)URL.revokeObjectURL(it.url);items.splice(items.indexOf(it),1);el.remove();count();store(o=>o.delete(it.id));return;}
  if(!it.p)return;
  try{const a=await render(it.file,1600,it.p),b=await render(it.file,1600,null);
   urls.forEach(URL.revokeObjectURL);urls=[a,b].map(r=>URL.createObjectURL(r.blob));
@@ -76,9 +114,61 @@ box.onclick=async e=>{
 const slide=()=>$('#edA').style.clipPath=`inset(0 0 0 ${$('#edR').value}%)`;
 $('#edR').oninput=slide;$('#edClose').onclick=()=>$('#edView').hidden=true;
 $('#edSave').onclick=async()=>{try{await save(open);toast('تم الحفظ في التنزيلات ✅');}catch(x){toast('تعذر الحفظ');logErr('save',x);}};
-$('#edAll').onclick=async()=>{const b=$('#edAll'),list=items.filter(i=>i.p);let n=0,bad=0;b.disabled=true;
+$('#edAll').onclick=async()=>{const b=$('#edAll'),list=items.filter(i=>i.p&&!i.dup);let n=0,bad=0;b.disabled=true;
  for(const it of list){b.textContent=`جاري الحفظ ${++n} / ${list.length}`;try{await save(it);}catch(x){bad++;logErr('save',x);}await sleep(600);}
  b.disabled=false;b.textContent='حفظ كل الصور';toast(bad?`تعذر حفظ ${bad}`:'تم الحفظ في التنزيلات ✅');};
-$('#edClear').onclick=()=>{if(!confirm('حذف كل الصور من المحرر؟'))return;items.forEach(i=>i.url&&URL.revokeObjectURL(i.url));items.length=0;box.innerHTML='';count();};
+// hand the edited copies to the existing template studio
+$('#edStudio').onclick=async()=>{
+ if(jobRun)return toast('انتظر انتهاء العملية الجارية');
+ if(busy)return toast('انتظر لين يكمل تعديل كل الصور');
+ const list=items.filter(i=>i.p&&!i.dup),size=+$('#stSize').value,max=size?Math.max(size,2400):8192,files=[];
+ jobStart('نقل الصور إلى التمبلت');
+ try{for(const it of list){if(cancelled)break;jobMsg(`تجهيز ${files.length+1} / ${list.length}`);
+   const{blob}=await render(it.file,max,it.p,.93);
+   files.push(new File([blob],String(files.length+1).padStart(3,'0')+'-'+it.file.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}));}
+  if(!cancelled){$('#stPick').onchange({target:{files}});go('studio');toast(`تم نقل ${files.length} صورة ✅`);clearAll();}
+ }catch(x){toast('تعذر نقل الصور');logErr('toStudio',x);}
+ jobEnd();
+};
+$('#edClear').onclick=()=>{if(confirm('حذف كل الصور من المحرر؟'))clearAll();};
+// manual fallback for tilt, half a degree per tap
+$('#edSave').insertAdjacentHTML('beforebegin','<div class="row"><button type="button" class="btn ghost" data-r="-0.5">⟲ ميلان</button><button type="button" class="btn ghost" data-r="0.5">⟳ ميلان</button></div>');
+document.querySelectorAll('#edView [data-r]').forEach(btn=>btn.onclick=async()=>{const it=open;it.p.a=Math.max(-8,Math.min(8,(it.p.a||0)+Number(btn.dataset.r)));
+ const big=await render(it.file,1600,it.p),small=await render(it.file,420,it.p);URL.revokeObjectURL(urls[0]);urls[0]=URL.createObjectURL(big.blob);$('#edA').src=urls[0];
+ URL.revokeObjectURL(it.url);it.url=URL.createObjectURL(small.blob);paint(it);keep(it);});
+store(o=>o.getAll()).then(l=>{l.forEach(add);pump();}).catch(e=>logErr('edRestore',e));
+$('#edDups').onclick=()=>{showDups=!showDups;count();};
 count();
+// full auto on the add page: board photo + product photos, two Gemini calls as before
+$('#formWrap .card').insertAdjacentHTML('afterend',`<div class="card"><div class="step"><i>★</i>تجهيز تلقائي كامل</div>
+<label class="btn ghost">صور المنتج<input type="file" id="auPick" accept="image/*" multiple hidden></label><p class="muted" id="auInfo">صوّر اللوحة فوق، ثم اختر صور المنتج</p>
+<button type="button" class="btn gold" id="auRun">جهّز كل شيء</button><div id="auOut" class="thumbs"></div><button type="button" class="btn" id="auShare" hidden>مشاركة / حفظ الصور الجاهزة</button></div>`);
+let auFiles=[],ready=[];
+$('#auPick').onchange=e=>{auFiles=[...e.target.files];$('#auInfo').textContent=`تم اختيار ${auFiles.length} صورة`;};
+$('#auRun').onclick=async()=>{
+ if(jobRun)return toast('انتظر انتهاء العملية الجارية');
+ if(!imgData||!auFiles.length)return toast('اختر صورة اللوحة وصور المنتج');
+ await $('#analyze').onclick();
+ const f=getForm();if(cancelled||(!f.name&&!f.code))return toast('لم تُستخرج البيانات، أعد المحاولة');
+ jobStart('تعديل صور المنتج');ready=[];$('#auOut').innerHTML='';$('#auShare').hidden=true;
+ try{const list=[];
+  for(const file of auFiles){if(cancelled)break;jobMsg(`تعديل ${list.length+1} / ${auFiles.length}`);
+   try{const r=await render(file,420);list.push({file,p:r.p,...await sig(r.blob)});}catch(x){logErr('auto',x);}}
+  group(list);const best=list.filter(i=>!i.dup),tpl=await tplLoad(),o=stOpts();
+  for(const it of best){if(cancelled)break;jobMsg(`تركيب التمبلت ${ready.length+1} / ${best.length}`);
+   const b=await bmp((await render(it.file,o.size||8192,it.p,.93)).blob),c=stDraw(b,tpl,o,o.size);
+   const out=await new Promise(res=>c.toBlob(res,'image/jpeg',.92));c.width=c.height=0;
+   ready.push(new File([out],`${String(f.code||'asala').replace(/[^\w-]+/g,'_')}-${ready.length+1}.jpg`,{type:'image/jpeg'}));}
+  photos.length=0;for(const x of ready.slice(0,12))photos.push(await compress(x,1000,.72));
+  renderPhotos();dirty=true;$('#auOut').innerHTML=photos.map(u=>`<div class="th"><img src="${u}" alt=""></div>`).join('');$('#auShare').hidden=!ready.length;
+  $('#auInfo').textContent=`جاهزة ${ready.length} صورة، واستُبعدت ${list.length-best.length} متكررة`;
+ }catch(x){toast('تعذر تجهيز الصور');logErr('auto',x);}
+ const stop=cancelled;jobEnd();if(!stop){await $('#genPost').onclick();toast('راجع البيانات والمنشور ثم احفظ المنتج');}
+};
+$('#auShare').onclick=async()=>{
+ if(navigator.canShare&&ready.length<=10&&navigator.canShare({files:ready})){try{await navigator.share({files:ready});return;}catch(x){if(x.name==='AbortError')return;}}
+ for(const x of ready){const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download=x.name;a.click();await sleep(600);}
+};
+// a new product starts with a clean auto card
+['#newp','#homeAdd'].forEach(q=>$(q).addEventListener('click',()=>{auFiles=[];ready=[];$('#auOut').innerHTML='';$('#auShare').hidden=true;$('#auInfo').textContent='صوّر اللوحة فوق، ثم اختر صور المنتج';}));
 })();
