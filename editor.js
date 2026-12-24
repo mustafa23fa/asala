@@ -11,7 +11,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #edView{position:fixed;inset:0;z-index:60;background:#120306;color:#fff;overflow:auto;padding:14px;text-align:center}#edView[hidden]{display:none}
 #edView .cmp{position:relative;width:fit-content;max-width:100%;margin:auto}#edView .cmp img{display:block;max-width:100%;max-height:62vh}
 #edA{position:absolute;inset:0;width:100%;height:100%}#edR{width:100%;margin:14px 0}</style>`);
-box.insertAdjacentHTML('beforebegin','<button type="button" class="btn ghost" id="edDups" hidden></button><button type="button" class="btn gold" id="edStudio" hidden>نقل الصور إلى التمبلت</button><button type="button" class="btn" id="edAll" hidden>حفظ كل الصور</button>');
+box.insertAdjacentHTML('beforebegin','<button type="button" class="btn ghost" id="edAI" hidden>رشّح الأفضل بـ Gemini (طلب واحد)</button><button type="button" class="btn ghost" id="edDups" hidden></button><button type="button" class="btn gold" id="edStudio" hidden>نقل الصور إلى التمبلت</button><button type="button" class="btn" id="edAll" hidden>حفظ كل الصور</button>');
 document.body.insertAdjacentHTML('beforeend',`<div id="edView" hidden><div class="cmp" dir="ltr"><img id="edB" alt="الأصل"><img id="edA" alt="بعد التعديل"></div>
 <input type="range" id="edR" dir="ltr" value="50"><p>حرّك الشريط: اليسار الأصل، اليمين بعد التعديل</p>
 <button type="button" class="btn gold" id="edSave">حفظ الصورة</button><button type="button" class="btn ghost" id="edClose">إغلاق</button></div>`);
@@ -30,22 +30,43 @@ function apply(d,p){
  const s=1+(STYLE.sat-1)*p.k;
  for(let i=0;i<d.length;i+=4){const r=lut[0][d[i]],g=lut[1][d[i+1]],b=lut[2][d[i+2]],y=.3*r+.6*g+.1*b;d[i]=y+(r-y)*s;d[i+1]=y+(g-y)*s;d[i+2]=y+(b-y)*s;}
 }
-// similar-shot detection and sharpness, all on the phone
+// similar shots: tolerant to hand movement and small zoom; sharpness picks the best
 async function sig(blob){
- const bmp=await createImageBitmap(blob),gray=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,w,h);const d=x.getImageData(0,0,w,h).data;return Array.from({length:w*h},(_,i)=>d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1);};
- const a=gray(17,16),g=gray(256,256),h=[];for(let y=0;y<16;y++)for(let x=0;x<16;x++)h.push(a[y*17+x]>a[y*17+x+1]?1:0);
- let q=0;for(let i=257;i<g.length-257;i++){const l=4*g[i]-g[i-1]-g[i+1]-g[i-256]-g[i+256];q+=l*l;}bmp.close();return{h,q};
+ const bmp=await createImageBitmap(blob),px=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,n,n);return x.getImageData(0,0,n,n).data;};
+ const lum=d=>Float32Array.from({length:d.length/4},(_,i)=>d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1),d=px(32),g=lum(px(256)),rgb=[0,0,0];
+ for(let i=0;i<d.length;i+=4)for(let c=0;c<3;c++)rgb[c]+=d[i+c]/1024;
+ let q=0;for(let i=257;i<g.length-257;i++){const l=4*g[i]-g[i-1]-g[i+1]-g[i-256]-g[i+256];q+=l*l;}bmp.close();return{v:lum(d),rgb,q,m:new Map()};
 }
-// marks every shot except the best (or user-chosen) one of each similar set
+function corr(a,b){
+ let best=0;
+ for(const z of[.85,.92,1,1.09,1.18])for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
+  let n=0,p=0,q=0,pp=0,qq=0,pq=0;
+  for(let y=0;y<32;y+=2){const Y=Math.round((y-16)*z+16+dy);if(Y<0||Y>31)continue;for(let x=0;x<32;x+=2){const X=Math.round((x-16)*z+16+dx);if(X<0||X>31)continue;const u=a[y*32+x],w=b[Y*32+X];n++;p+=u;q+=w;pp+=u*u;qq+=w*w;pq+=u*w;}}
+  if(n>120)best=Math.max(best,(pq-p*q/n)/Math.sqrt((pp-p*p/n)*(qq-q*q/n)||1));
+ }
+ return best;
+}
+function similar(a,b){
+ if(!a.m.has(b))a.m.set(b,a.rgb.every((c,i)=>Math.abs(c-b.rgb[i])<35)&&Math.max(corr(a.v,b.v),corr(b.v,a.v))>.77);
+ return a.m.get(b);
+}
+// Gemini result (g = set, ai = its pick) wins over the local comparison
 function group(list){
- const sets=[];for(const i of list.filter(i=>i.h)){const g=sets.find(g=>g[0].h.reduce((n,v,k)=>n+(v!==i.h[k]),0)<=36);g?g.push(i):sets.push([i]);}
- sets.forEach(g=>{const best=g.find(i=>i.star)||g.reduce((a,b)=>b.q>a.q?b:a);g.forEach(i=>{i.dup=i!==best;i.many=g.length>1;});});
+ const sets=[];for(const i of list.filter(i=>i.v)){const g=sets.find(g=>i.g?g[0].g===i.g:!g[0].g&&g.some(x=>similar(x,i)));g?g.push(i):sets.push([i]);}
+ sets.forEach((g,n)=>{const best=g.find(i=>i.star)||g.find(i=>i.ai)||g.reduce((a,b)=>b.q>a.q?b:a);g.forEach(i=>{i.set=n;i.dup=i!==best;i.many=g.length>1;});});
+}
+// one request for the whole batch
+async function aiGroup(list){
+ const parts=[{text:'These are furniture photos for a shop, numbered. Group photos showing the same item from nearly the same viewpoint (duplicates or retakes). A clearly different angle, a close-up detail or a different item is a separate group. In each group pick the best one: sharp, whole product visible, well framed. Return JSON only: {"groups":[{"photos":[1,2],"best":2}]} covering every photo.'}];
+ for(const[n,it]of list.entries()){const data=await new Promise(async res=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.readAsDataURL(it.blob||await(await fetch(it.url)).blob());});parts.push({text:'Photo '+(n+1)},{inline_data:{mime_type:'image/jpeg',data}});}
+ const t=await gemini(parts,{max:4000,temp:0,json:true,pref:'flash'},jobMsg),o=JSON.parse(t.replace(/```json|```/g,'').trim()),tag=Date.now();
+ o.groups.forEach((g,k)=>g.photos.forEach(n=>{const it=list[n-1];if(it){it.g=`${tag}-${k}`;it.ai=n===g.best;it.star=false;}}));
 }
 let showDups=false;
 // pictures stay saved until deleted or sent to the template (separate DB, archive untouched)
 const edb=new Promise((res,rej)=>{const r=indexedDB.open('asala-editor',1);r.onupgradeneeded=()=>r.result.createObjectStore('imgs',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
 const store=async f=>{const d=await edb;return new Promise((res,rej)=>{const t=d.transaction('imgs','readwrite'),q=f(t.objectStore('imgs'));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error);});};
-const keep=it=>store(o=>o.put({id:it.id,file:it.file,p:it.p,star:it.star})).catch(e=>{toast('تعذر حفظ الصور، ربما المساحة ممتلئة');logErr('edStore',e);});
+const keep=it=>store(o=>o.put({id:it.id,file:it.file,p:it.p,star:it.star,g:it.g,ai:it.ai})).catch(e=>{toast('تعذر حفظ الصور، ربما المساحة ممتلئة');logErr('edStore',e);});
 function add(o){const it={...o,el:document.createElement('figure')};it.el.dataset.id=it.id;items.push(it);box.appendChild(it.el);paint(it);return it;}
 function clearAll(){items.forEach(i=>i.url&&URL.revokeObjectURL(i.url));items.length=0;box.innerHTML='';count();store(o=>o.clear()).catch(e=>logErr('edStore',e));}
 // tilt from long near-vertical lines; returns 0 when not confident
@@ -76,11 +97,11 @@ async function render(file,max,p,q=.9){
 }
 function count(){
  const ok=items.filter(i=>i.p).length;
- $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 7)`:'اختر أي عدد من الصور (الإصدار 7)';
+ $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 8)`:'اختر أي عدد من الصور (الإصدار 8)';
  $('#edClear').hidden=!items.length;$('#edAll').hidden=$('#edStudio').hidden=!ok;
  group(items);const n=items.filter(i=>i.dup).length;
  items.forEach(i=>{i.el.hidden=i.dup&&!showDups;const t=i.el.querySelector('.tag2');if(t)t.innerHTML=!i.many?'':i.dup?'متكررة <button type="button" data-act="star">اعتمدها</button>':'⭐ المرشحة';});
- $('#edDups').hidden=!n;$('#edDups').textContent=showDups?'إخفاء المتكررات':`عرض المتكررات (${n})`;
+ $('#edAI').hidden=items.filter(i=>i.v).length<2;$('#edDups').hidden=!n;$('#edDups').textContent=showDups?'إخفاء المتكررات':`عرض المتكررات (${n})`;
 }
 function paint(it){
  it.el.className='ed-item';
@@ -103,7 +124,7 @@ async function save(it){
 $('#edPick').onchange=e=>{[...e.target.files].forEach(file=>keep(add({id:++seq,file})));e.target.value='';pump();};
 box.onclick=async e=>{
  const el=e.target.closest('.ed-item');if(!el)return;const it=items.find(i=>i.id===+el.dataset.id);
- if(e.target.dataset.act==='star'){items.forEach(i=>{if(i!==it&&i.h&&it.h.reduce((n,v,k)=>n+(v!==i.h[k]),0)<=36){i.star=false;keep(i);}});it.star=true;keep(it);count();return;}
+ if(e.target.dataset.act==='star'){items.filter(x=>x.set===it.set).forEach(x=>{x.star=x===it;keep(x);});count();return;}
  if(e.target.tagName==='BUTTON'){if(it.url)URL.revokeObjectURL(it.url);items.splice(items.indexOf(it),1);el.remove();count();store(o=>o.delete(it.id));return;}
  if(!it.p)return;
  try{const a=await render(it.file,1600,it.p),b=await render(it.file,1600,null);
@@ -137,6 +158,12 @@ document.querySelectorAll('#edView [data-r]').forEach(btn=>btn.onclick=async()=>
  const big=await render(it.file,1600,it.p),small=await render(it.file,420,it.p);URL.revokeObjectURL(urls[0]);urls[0]=URL.createObjectURL(big.blob);$('#edA').src=urls[0];
  URL.revokeObjectURL(it.url);it.url=URL.createObjectURL(small.blob);paint(it);keep(it);});
 store(o=>o.getAll()).then(l=>{l.forEach(add);pump();}).catch(e=>logErr('edRestore',e));
+$('#edAI').onclick=async()=>{
+ if(jobRun||busy)return toast('انتظر انتهاء العملية الجارية');
+ const list=items.filter(i=>i.v);jobStart('ترشيح أفضل الصور');
+ try{await aiGroup(list);list.forEach(keep);count();toast('تم الترشيح ✅');}catch(x){toast(x.message);logErr('aiGroup',x);}
+ jobEnd();
+};
 $('#edDups').onclick=()=>{showDups=!showDups;count();};
 count();
 // full auto on the add page: board photo + product photos, two Gemini calls as before
@@ -153,7 +180,8 @@ $('#auRun').onclick=async()=>{
  jobStart('تعديل صور المنتج');ready=[];$('#auOut').innerHTML='';$('#auShare').hidden=true;
  try{const list=[];
   for(const file of auFiles){if(cancelled)break;jobMsg(`تعديل ${list.length+1} / ${auFiles.length}`);
-   try{const r=await render(file,420);list.push({file,p:r.p,...await sig(r.blob)});}catch(x){logErr('auto',x);}}
+   try{const r=await render(file,420);list.push({file,p:r.p,blob:r.blob,...await sig(r.blob)});}catch(x){logErr('auto',x);}}
+  if(list.length>1&&!cancelled)try{await aiGroup(list);}catch(x){logErr('aiGroup',x);toast('ترشيح Gemini ما خدمش، استعملت المقارنة المحلية');}
   group(list);const best=list.filter(i=>!i.dup),tpl=await tplLoad(),o=stOpts();
   for(const it of best){if(cancelled)break;jobMsg(`تركيب التمبلت ${ready.length+1} / ${best.length}`);
    const b=await bmp((await render(it.file,o.size||8192,it.p,.93)).blob),c=stDraw(b,tpl,o,o.size);
