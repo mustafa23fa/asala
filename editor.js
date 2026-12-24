@@ -97,7 +97,7 @@ async function render(file,max,p,q=.9){
 }
 function count(){
  const ok=items.filter(i=>i.p).length;
- $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 8)`:'اختر أي عدد من الصور (الإصدار 8)';
+ $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 9)`:'اختر أي عدد من الصور (الإصدار 9)';
  $('#edClear').hidden=!items.length;$('#edAll').hidden=$('#edStudio').hidden=!ok;
  group(items);const n=items.filter(i=>i.dup).length;
  items.forEach(i=>{i.el.hidden=i.dup&&!showDups;const t=i.el.querySelector('.tag2');if(t)t.innerHTML=!i.many?'':i.dup?'متكررة <button type="button" data-act="star">اعتمدها</button>':'⭐ المرشحة';});
@@ -169,7 +169,7 @@ count();
 // full auto on the add page: board photo + product photos, two Gemini calls as before
 $('#formWrap .card').insertAdjacentHTML('afterend',`<div class="card"><div class="step"><i>★</i>تجهيز تلقائي كامل</div>
 <label class="btn ghost">صور المنتج<input type="file" id="auPick" accept="image/*" multiple hidden></label><p class="muted" id="auInfo">صوّر اللوحة فوق، ثم اختر صور المنتج</p>
-<button type="button" class="btn gold" id="auRun">جهّز كل شيء</button><div id="auOut" class="thumbs"></div><button type="button" class="btn" id="auShare" hidden>مشاركة / حفظ الصور الجاهزة</button></div>`);
+<button type="button" class="btn gold" id="auRun">جهّز كل شيء</button><div id="auOut" class="thumbs"></div><button type="button" class="btn" id="auShare" hidden>حفظ الصور مرة ثانية</button></div>`);
 let auFiles=[],ready=[];
 $('#auPick').onchange=e=>{auFiles=[...e.target.files];$('#auInfo').textContent=`تم اختيار ${auFiles.length} صورة`;};
 $('#auRun').onclick=async()=>{
@@ -191,12 +191,14 @@ $('#auRun').onclick=async()=>{
   renderPhotos();dirty=true;$('#auOut').innerHTML=photos.map(u=>`<div class="th"><img src="${u}" alt=""></div>`).join('');$('#auShare').hidden=!ready.length;
   $('#auInfo').textContent=`جاهزة ${ready.length} صورة، واستُبعدت ${list.length-best.length} متكررة`;
  }catch(x){toast('تعذر تجهيز الصور');logErr('auto',x);}
- const stop=cancelled;jobEnd();if(!stop){await $('#genPost').onclick();toast('راجع البيانات والمنشور ثم احفظ المنتج');}
+ const stop=cancelled;jobEnd();if(!stop)await saveReady();if(!stop){await $('#genPost').onclick();toast('راجع البيانات والمنشور ثم احفظ المنتج');}
 };
-$('#auShare').onclick=async()=>{
- if(navigator.canShare&&ready.length<=10&&navigator.canShare({files:ready})){try{await navigator.share({files:ready});return;}catch(x){if(x.name==='AbortError')return;}}
- for(const x of ready){const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download=x.name;a.click();await sleep(600);}
-};
+// straight to the phone (Download folder, shown in the gallery), no share menu
+async function saveReady(){
+ for(const x of ready){const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download=x.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);await sleep(600);}
+ if(ready.length)toast(`تم حفظ ${ready.length} صورة على الجهاز ✅`);
+}
+$('#auShare').onclick=saveReady;
 // a new product starts with a clean auto card
 ['#newp','#homeAdd'].forEach(q=>$(q).addEventListener('click',()=>{auFiles=[];ready=[];$('#auOut').innerHTML='';$('#auShare').hidden=true;$('#auInfo').textContent='صوّر اللوحة فوق، ثم اختر صور المنتج';}));
 })();
