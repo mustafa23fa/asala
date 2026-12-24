@@ -46,7 +46,7 @@ $('#phIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(
 function resetForm(keep){photos=[];renderPhotos();postVars=[];pvIdx=0;renderVars();cur=null;imgData=null;dirty=false;published=false;parts=[];$('#pf').reset();$('[name=type]').value=TYPES[0];syncChips();$('#post').value='';$('#msg').value='';renderParts();renderPub();$('#prev').hidden=true;$('#zhint').hidden=true;$('#analyze').hidden=true;$('#del').hidden=true;$('#dupBox').hidden=true;$('#offer').checked=false;$('#formTitle').textContent='منتج جديد';setSteps([]);if(!keep)localStorage.removeItem('draft');}
 function hasData(){const f=getForm();return !!(imgData||f.name||f.code||f.price);}
 function newProduct(){if(jobRun)return toast('انتظر انتهاء العملية الجارية');if(mode==='edit'){if(dirty&&!confirm('لديك تعديلات غير محفوظة. هل تريد تجاهلها؟'))return;dirty=false;leaveEdit();}if(dirty&&hasData()&&!confirm('لديك بيانات غير محفوظة. بدء منتج جديد؟'))return;resetForm();go('add');}
-$('#homeAdd').onclick=newProduct;$('#newp').onclick=newProduct;
+$('#homeAdd').onclick=newProduct;$$('nav [data-go=add]').forEach(b=>b.onclick=newProduct);$('#newp').onclick=newProduct;
 function saveDraft(){dirty=true;if(mode==='edit')return;try{localStorage.setItem('draft',JSON.stringify({f:getForm(),offer:$('#offer').checked,img:imgData,post:$('#post').value,msg:$('#msg').value,cid:cur?cur.id:null,parts,published}))}catch{}}
 let dt;['input','change'].forEach(ev=>$('#formWrap').addEventListener(ev,()=>{clearTimeout(dt);dt=setTimeout(saveDraft,400);}));
 async function restoreDraft(){try{const d=JSON.parse(localStorage.getItem('draft')||'null');if(!d)return;setForm(d.f);$('#offer').checked=!!d.offer;$('#post').value=d.post||'';$('#msg').value=d.msg||'';parts=d.parts||[];published=!!d.published;renderParts();renderPub();
@@ -145,7 +145,7 @@ $('#genPost').onclick=async()=>{if(jobRun)return toast('انتظر انتهاء 
 قواعد صارمة: لا تخترع أي معلومة. لا تذكر السعر. لا تذكر الأبعاد أو المقاسات. لا تذكر المكونات. لا تذكر أي بلد صنع إلا إذا كان تركيا فقط وورد في البيانات أدناه، وحتى لو ذُكر بلد آخر في المواصفات تجاهله تماماً. لا تذكر اسم أي شركة مصنعة إلا إذا وردت في البيانات أدناه بحقل maker. لا تذكر النقل أو التركيب أو الضمان أو التقسيط. لا تذكر الفروع ولا أرقام هواتف ولا عبارة تخفيضات كبرى أو عروض. لا تشرح ولا تكتب مقدمة خارج المنشور. اكتب ٣ صيغ مختلفة للمنشور (تختلف في المقدمة والخاتمة وترتيب النقاط)، وافصل بين الصيغ بسطر فيه === فقط، بلا ترقيم.
 بيانات المنتج:
 ${data}`;
- try{const t=await gemini([{text:prompt}],{max:3500,temp:.8,pref:'lite'},jobMsg);setVars(t.split(/^\s*={3,}\s*$/m).map(x=>spacePost(scrubOutput(strip(x),f))).filter(Boolean));toast('المنشور جاهز ✅ (اختر الصيغة المناسبة)');}catch(e){toast('❌ '+e.message);logErr('post',e);}
+ try{const t=await gemini([{text:prompt},...postExtra()],{max:3500,temp:.8,pref:'lite'},jobMsg);setVars(t.split(/^\s*={3,}\s*$/m).map(x=>spacePost(scrubOutput(strip(x),f))).filter(Boolean));toast('المنشور جاهز ✅ (اختر الصيغة المناسبة)');}catch(e){toast('❌ '+e.message);logErr('post',e);}
  jobEnd();};
 function renderVars(){const b=$('#pvars');b.innerHTML=postVars.length>1?postVars.map((_,i)=>`<button type="button" class="chip${i===pvIdx?' on':''}" data-i="${i}">صيغة ${i+1}</button>`).join(''):'';b.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{postVars[pvIdx]=$('#post').value;pvIdx=+c.dataset.i;$('#post').value=postVars[pvIdx];renderVars();saveDraft();});}
 function setVars(a){postVars=a.slice(0,3);pvIdx=0;$('#post').value=postVars[0]||'';renderVars();saveDraft();}
@@ -204,7 +204,7 @@ function itemFromProduct(p){const ps=(p.parts||[]).filter(x=>x.name||x.code||x.p
  else lines=[{label:p.name,code:p.code,price:p.price,qty:1}];
  return{name:p.name,code:p.code,multi,offer:!!p.offer&&single,lines};}
 function renderCart(){$('#cart').innerHTML=cart.map((it,i)=>`<div class="card citem" data-i="${i}"><div class="chead"><div><b>${it.free?'بند حر':esc(it.name)}</b>${it.code?`<span class="tag code">${esc(it.code)}</span>`:''}</div><button type="button" class="px cx">✕</button></div>${it.multi?'<div class="row"><button type="button" class="btn ghost sm cAll">تحديد كل القطع</button><button type="button" class="btn ghost sm cNone">مسح</button></div>':''}${it.lines.map((l,j)=>`<div class="cline" data-j="${j}">${it.free?`<input class="ln" placeholder="اسم البند" value="${esc(l.label)}">`:`<div class="lt"><b>${esc(l.label)}</b>${l.code&&it.multi?`<small dir="ltr">${esc(l.code)}</small>`:''}</div>`}<input class="lp" inputmode="decimal" placeholder="السعر" value="${esc(l.price)}"><div class="qty"><button type="button" class="qm">−</button><b>${l.qty}</b><button type="button" class="qp">+</button></div></div>`).join('')}</div>`).join('')||'<p class="muted">السلة فاضية. ابحث عن منتج أو أضف بند حر.</p>';updateSums();}
-function calc(){let sub=0;cart.forEach(it=>it.lines.forEach(l=>{sub+=(l.qty|0)*(parsePrice(l.price)||0)}));sub=r3(sub);const d=parsePrice($('#idisc').value)||0,t=parsePrice($('#itrans').value)||0;return{sub,d,t,tot:r3(sub-d+t)};}
+function calc(){let sub=0;cart.forEach(it=>it.lines.forEach(l=>{sub+=(l.qty|0)*(parsePrice(l.price)||0)}));sub=r3(sub);const d=parsePrice($('#idisc').value)||0,t=(parsePrice($('#itrans').value)||0)+(parsePrice($('#iinst')?.value)||0);return{sub,d,t,tot:r3(sub-d+t)};}
 function updateSums(){const c=calc(),f=n=>fmtPrice(String(n));$('#sSub').textContent=f(c.sub);$('#rDisc').hidden=!c.d;$('#sDisc').textContent='-'+f(c.d);$('#rTrans').hidden=!c.t;$('#sTrans').textContent=f(c.t);$('#sTot').textContent=f(c.tot)+' دينار';}
 $('#cart').addEventListener('input',e=>{const r=e.target.closest('.cline'),c=e.target.closest('.citem');if(!r)return;const l=cart[+c.dataset.i].lines[+r.dataset.j];if(e.target.classList.contains('lp'))l.price=e.target.value;else if(e.target.classList.contains('ln'))l.label=e.target.value;updateSums();saveCart();});
 $('#cart').addEventListener('click',e=>{const c=e.target.closest('.citem');if(!c)return;const it=cart[+c.dataset.i],cl=e.target.classList;
@@ -215,7 +215,7 @@ $('#cart').addEventListener('click',e=>{const c=e.target.closest('.citem');if(!c
   if(it.multi&&l.qty>0)it.lines.forEach(x=>{if(x!==l&&(l.whole||x.whole))x.qty=0;});
   if(it.multi)renderCart();else{r.querySelector('.qty b').textContent=l.qty;updateSums();}saveCart();}});
 $('#itrans').addEventListener('input',()=>{updateSums();saveCart();});$('#idisc').addEventListener('input',()=>{updateSums();saveCart();});$('#icust').addEventListener('input',saveCart);
-async function searchInv(){const q=norm($('#isearch').value),box=$('#ires');if(!q){box.innerHTML='';return[];}const all=(await dbAll()).filter(p=>norm(p.name).includes(q)||norm(p.code).includes(q)).slice(0,6);
+async function searchInv(){const q=norm($('#isearch').value),box=$('#ires');if(!q&&!window.pickAll){box.innerHTML='';return[];}const all=(await dbAll()).filter(p=>norm(p.name).includes(q)||norm(p.code).includes(q)).slice(0,q?6:999);
  box.innerHTML=all.map(p=>card(p).replace('class="item"','class="item res"')).join('')||'<p class="muted">ما فيه نتيجة. جرّب بند حر.</p>';
  box.querySelectorAll('.res').forEach(e=>e.onclick=()=>{addProduct(all.find(p=>p.id===e.dataset.id));});return all;}
 function addProduct(p){cart.push(itemFromProduct(p));$('#isearch').value='';$('#ires').innerHTML='';renderCart();saveCart();toast('تمت الإضافة: '+(p.name||p.code));}
@@ -227,7 +227,7 @@ $('#genInv').onclick=()=>{const items=[];let free=false;
   const nw=it.lines.filter(l=>!l.whole);if(it.offer&&(it.lines.some(l=>l.whole&&l.qty>0)||(nw.length&&nw.every(l=>l.qty>0))))free=true;});
  if(!items.length)return toast('اختر بنداً واحداً على الأقل');
  if(items.some(i=>i.lines.some(l=>parsePrice(l.price)===null)))toast('تنبيه: بعض البنود بدون سعر');
- $('#inv').value=buildInvoiceFull({customer:$('#icust').value,items,discount:$('#idisc').value,transport:$('#itrans').value,freeTransport:free}).text;saveCart();};
+ $('#inv').value=buildInvoiceFull({customer:$('#icust').value,items,discount:$('#idisc').value,transport:$('#itrans').value,freeTransport:free,...invExtra()}).text;saveCart();};
 function loadCart(){try{const d=JSON.parse(localStorage.getItem('cart')||'null');if(!d)return;cart=d.cart||[];$('#icust').value=d.cust||'';$('#itrans').value=d.trans||'';$('#idisc').value=d.disc||'';}catch{}}
 // ---------- backup ----------
 async function makeBackup(){const all=await dbAll();return{file:new File([JSON.stringify({app:'asala',version:1,exported:Date.now(),products:all})],'asala-backup-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'}),n:all.length};}

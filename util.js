@@ -8,7 +8,7 @@ function parsePrice(raw){let s=normDigits(raw).replace(/[^0-9.,]/g,'');if(!s)ret
 function fmtPrice(raw){const n=parsePrice(raw);if(n===null)return'******';
  return Number.isInteger(n)?n.toLocaleString('en-US'):n.toLocaleString('en-US',{maximumFractionDigits:3});}
 function buildPriceMsg(p,offer){const v=x=>(x&&String(x).trim())||'******';
- let t=`${v(p.name)}\nالكود: ${v(p.code)}\nاللون: ${v(p.color)}\n\n💰 السعر: ${fmtPrice(p.price)} دينار\n\nمتوفرة خدمة الحجز لدينا.\n\nللحجز يرجى التواصل عبر واتساب:\n0923070015\n\nوإرسال:\n- الاسم الكامل.\n- رقم الهاتف.\n- العنوان.\n\nملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
+ let t=`🛋️ ${v(p.name)}\n🔖 الكود: ${v(p.code)}\n🎨 اللون: ${v(p.color)}\n\n💰 السعر: ${fmtPrice(p.price)} دينار\n\n✅ متوفرة خدمة الحجز لدينا.\n\n📲 للحجز يرجى التواصل عبر واتساب:\n📞 0923070015\n\n📝 وإرسال:\n👤 الاسم الكامل.\n📱 رقم الهاتف.\n📍 العنوان.\n\n⛔️ ملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
  if(p.type==='غرفة نوم فردية'&&offer)t+='\n\n🚚 نقل وتركيب مجاني داخل طرابلس عند شراء الغرفة كاملة.';
  return t;}
 if(typeof module!=='undefined')module.exports={parsePrice,fmtPrice,buildPriceMsg,normDigits};
@@ -31,21 +31,22 @@ function sumParts(parts){const s=(parts||[]).reduce((a,p)=>a+(Number(p.qty)||0)*
 function buildInvoice(room,sel,offer){const v=x=>(x&&String(x).trim())||'******';
  const lines=sel.map((p,i)=>{const pr=parsePrice(p.price),q=Number(p.qty)||1;
   return `${i+1}) ${v(p.name)}${p.code?' — '+String(p.code).trim():''}\n   ${q} × ${fmtPrice(p.price)} = ${pr===null?'******':fmtPrice(String(Math.round(pr*q*1000)/1000))} دينار`;}).join('\n');
- let t=`🧾 فاتورة / عرض سعر\nالأصالة للأثاث\n\nالغرفة: ${v(room.name)}\nكود الغرفة: ${v(room.code)}\n\nالقطع المطلوبة:\n${lines}\n\n━━━━━━━━━━\n💰 الإجمالي: ${fmtPrice(String(sumParts(sel)))} دينار\n\nمتوفرة خدمة الحجز لدينا.\n\nللحجز يرجى التواصل عبر واتساب:\n0923070015\n\nوإرسال:\n- الاسم الكامل.\n- رقم الهاتف.\n- العنوان.\n\nملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
+ let t=`🧾 فاتورة مبدئية\nالأصالة للأثاث\n\nالغرفة: ${v(room.name)}\nكود الغرفة: ${v(room.code)}\n\nالقطع المطلوبة:\n${lines}\n\n━━━━━━━━━━\n💰 الإجمالي: ${fmtPrice(String(sumParts(sel)))} دينار\n\n✅ متوفرة خدمة الحجز لدينا.\n\n📲 للحجز يرجى التواصل عبر واتساب:\n📞 0923070015\n\n📝 وإرسال:\n👤 الاسم الكامل.\n📱 رقم الهاتف.\n📍 العنوان.\n\n⛔️ ملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
  if(offer)t+='\n\n🚚 نقل وتركيب مجاني داخل طرابلس عند شراء الغرفة كاملة.';return t;}
 if(typeof module!=='undefined')Object.assign(module.exports,{sumParts,buildInvoice});
-function buildInvoiceFull({customer,items,discount,transport,freeTransport}){
+function buildInvoiceFull({customer,items,discount,transport,freeTransport,install,showSub,info}){
  const v=x=>(x&&String(x).trim())||'******',r3=x=>Math.round(x*1000)/1000;let sub=0;
  const blocks=items.map(it=>{const ls=it.lines.map(l=>{const pr=parsePrice(l.price),q=Number(l.qty)||1,s=pr===null?null:r3(pr*q);if(s!==null)sub+=s;
   const calc=`${q} × ${fmtPrice(l.price)} = ${s===null?'******':fmtPrice(String(s))} دينار`;
-  return it.multi?`   • ${v(l.label)}${l.code?' ('+String(l.code).trim()+')':''}: ${calc}`:`   ${calc}`;});
+  return it.multi?`   • ${v(l.label)}${l.code&&showSub?' ('+String(l.code).trim()+')':''}: ${calc}`:`   ${calc}`;});
   return `📦 ${v(it.title)}${it.code?' — '+String(it.code).trim():''}\n${ls.join('\n')}`;});
- sub=r3(sub);const d=parsePrice(discount)||0,t=parsePrice(transport)||0,tot=r3(sub-d+t),f=n=>fmtPrice(String(n));
- let s=`🧾 فاتورة / عرض سعر\nالأصالة للأثاث\n`;if(customer&&customer.trim())s+=`👤 الزبون: ${customer.trim()}\n`;
+ sub=r3(sub);const d=parsePrice(discount)||0,t=parsePrice(transport)||0,ins=parsePrice(install)||0,tot=r3(sub-d+t+ins),f=n=>fmtPrice(String(n));
+ let s=`🧾 فاتورة مبدئية\nالأصالة للأثاث\n`;if(customer&&customer.trim())s+=`👤 الزبون: ${customer.trim()}\n`;
+ (info||[]).forEach(([k,x])=>{if(x&&x.trim())s+=`${k}: ${x.trim()}\n`;});
  s+=`\n━━━━━━━━━━\n${blocks.join('\n\n')}\n━━━━━━━━━━\n`;
- if(d||t)s+=`المجموع: ${f(sub)} دينار\n`;if(d)s+=`🔻 التخفيض: ${f(d)}- دينار\n`;if(t)s+=`🚚 النقل والتركيب: ${f(t)} دينار\n`;
+ if(d||t||ins)s+=`المجموع: ${f(sub)} دينار\n`;if(d)s+=`🔻 التخفيض: ${f(d)}- دينار\n`;if(t)s+=`🚚 قيمة النقل: ${f(t)} دينار\n`;if(ins)s+=`🔧 قيمة التركيب: ${f(ins)} دينار\n`;
  s+=`💰 الإجمالي: ${f(tot)} دينار\n`;if(freeTransport&&!t)s+=`\n🚚 نقل وتركيب مجاني داخل طرابلس عند شراء الغرفة كاملة.\n`;
- s+=`\nمتوفرة خدمة الحجز لدينا.\n\nللحجز يرجى التواصل عبر واتساب:\n0923070015\n\nوإرسال:\n- الاسم الكامل.\n- رقم الهاتف.\n- العنوان.\n\nملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
+ s+=`\n✅ متوفرة خدمة الحجز لدينا.\n\n📲 للحجز يرجى التواصل عبر واتساب:\n📞 0923070015\n\n📝 وإرسال:\n👤 الاسم الكامل.\n📱 رقم الهاتف.\n📍 العنوان.\n\n⛔️ ملاحظة: الزبون مسؤول عن تنزيل الأثاث من السيارة إلى داخل المنزل.`;
  return {text:s,sub,total:tot};}
 if(typeof module!=='undefined')Object.assign(module.exports,{buildInvoiceFull});
 function crc32(u8){let t=crc32.t;if(!t){t=crc32.t=new Uint32Array(256);for(let n=0,c;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}}let r=-1;for(let i=0;i<u8.length;i++)r=t[(r^u8[i])&255]^(r>>>8);return(r^-1)>>>0;}
