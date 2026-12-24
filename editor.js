@@ -8,13 +8,9 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .ed-item img,.ed-ph{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--sand)}
 .ed-item>button{position:absolute;top:6px;inset-inline-end:6px;width:34px;height:34px;border-radius:50%;border:0;background:#1c0509cc;color:#fff}
 .ed-item figcaption{padding:8px;font-size:12px;overflow-wrap:anywhere}
-#edView{position:fixed;inset:0;z-index:60;background:#120306;color:#fff;overflow:auto;padding:14px;text-align:center}#edView[hidden]{display:none}
-#edView .cmp{position:relative;width:fit-content;max-width:100%;margin:auto}#edView .cmp img{display:block;max-width:100%;max-height:62vh}
-#edA{position:absolute;inset:0;width:100%;height:100%}#edR{width:100%;margin:14px 0}</style>`);
+</style>`);
 box.insertAdjacentHTML('beforebegin','<button type="button" class="btn ghost" id="edAI" hidden>أعد القص والترشيح</button><button type="button" class="btn ghost" id="edDups" hidden></button><button type="button" class="btn gold" id="edStudio" hidden>نقل الصور إلى التمبلت</button><button type="button" class="btn" id="edAll" hidden>حفظ كل الصور</button>');
-document.body.insertAdjacentHTML('beforeend',`<div id="edView" hidden><div class="cmp" dir="ltr"><img id="edB" alt="الأصل"><img id="edA" alt="بعد التعديل"></div>
-<input type="range" id="edR" dir="ltr" value="50"><p>حرّك الشريط: اليسار الأصل، اليمين بعد التعديل</p>
-<button type="button" class="btn gold" id="edSave">حفظ الصورة</button><button type="button" class="btn ghost" id="edClose">إغلاق</button></div>`);
+document.body.insertAdjacentHTML('beforeend',`<div id="edView" hidden><header><button type="button" id="edClose">✕</button><span id="edN"></span></header><img id="edA" alt=""><div class="bar"></div></div>`);
 // STYLE is measured from the owner's own before/after edit of a sofa photo
 const STYLE={"c":[[0.0,43.0,74.0,105.0,130.0,148.0,167.0,183.0,198.0,209.0,221.0,232.0,241.0,248.0,254.0,255.0,255.0],[0.0,43.0,74.0,100.0,120.0,141.0,159.0,175.0,188.0,201.0,212.0,223.0,233.0,242.0,249.0,254.0,255.0],[1.0,36.0,66.0,90.0,108.0,129.0,149.0,165.0,178.0,192.0,204.0,216.0,227.0,237.0,246.0,250.0,255.0]],"sat":1.049,"m0":127,"m1":189};
 // strength follows the photo: darker gets more, already bright gets less
@@ -57,13 +53,13 @@ function group(list){
 }
 // one request for the whole batch
 async function aiGroup(list){
- const parts=[{text:'These are furniture photos for a shop, numbered. Group photos showing the same item from nearly the same viewpoint (duplicates or retakes). A clearly different angle, a close-up detail or a different item is a separate group. In each group pick the best one: sharp, whole product visible, well framed. Return JSON only: {"groups":[{"photos":[1,2],"best":2}]} covering every photo. Also give for EVERY photo a crop frame as "crops":[{"photo":1,"box":[ymin,xmin,ymax,xmax]}] on a 0-1000 scale, in this shop style: tight around the main furniture (or the whole furniture set) so it fills the frame, with a small even margin; remove empty floor, ceiling, walls, plants and partial neighbouring items at the edges; NEVER cut any part of the main furniture, its legs or cushions.'}];
+ const parts=[{text:'These are furniture photos for a shop, numbered. Group photos showing the same item from nearly the same viewpoint (duplicates or retakes). A clearly different angle, a close-up detail or a different item is a separate group. In each group pick the best one: sharp, whole product visible, well framed. Return JSON only: {"groups":[{"photos":[1,2],"best":2}]} covering every photo. Also give for EVERY photo a crop frame as "crops":[{"photo":1,"box":[ymin,xmin,ymax,xmax]}] on a 0-1000 scale, in this shop style: loose around the main furniture (or the whole furniture set) so it fills the frame, leaving generous breathing space on all sides; remove empty floor, ceiling, walls, plants and partial neighbouring items at the edges; NEVER cut any part of the main furniture, its legs or cushions.'}];
  for(const[n,it]of list.entries()){const small=(await render(it.file,640,{...it.p,box:null})).blob,data=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.readAsDataURL(small);});parts.push({text:'Photo '+(n+1)},{inline_data:{mime_type:'image/jpeg',data}});}
  const t=await gemini(parts,{max:4000,temp:0,json:true,pref:'flash'},jobMsg),o=JSON.parse(t.replace(/```json|```/g,'').trim()),tag=Date.now();
  o.groups.forEach((g,k)=>g.photos.forEach(n=>{const it=list[n-1];if(it){it.g=`${tag}-${k}`;it.ai=n===g.best;it.star=false;}}));
- (o.crops||[]).forEach(({photo,box})=>{const it=list[photo-1];if(!it||it.manual||!Array.isArray(box))return;const[a,b,c,d]=box.map(v=>v/1000),x=[Math.max(0,b-.02),Math.max(0,a-.02),Math.min(1,d+.02),Math.min(1,c+.02)],area=(x[2]-x[0])*(x[3]-x[1]);
+ (o.crops||[]).forEach(({photo,box})=>{const it=list[photo-1];if(!it||it.manual||!Array.isArray(box))return;const[a,b,c,d]=box.map(v=>v/1000),x=[Math.max(0,b-.08),Math.max(0,a-.08),Math.min(1,d+.08),Math.min(1,c+.08)],area=(x[2]-x[0])*(x[3]-x[1]);
   // refuse crops that would turn a scene into a small detail
-  it.p={...it.p,box:area>=.4&&area<.97?x:null};});
+  it.p={...it.p,box:area>=.4&&area<.7?x:null};});
 }
 let showDups=false;
 // pictures stay saved until deleted or sent to the template (separate DB, archive untouched)
@@ -101,7 +97,7 @@ async function render(file,max,p,q=.9){
 }
 function count(){
  const ok=items.filter(i=>i.p).length;
- $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 12)`:'اختر أي عدد من الصور (الإصدار 12)';
+ $('#edCount').textContent=items.length?`تم تعديل ${ok} من ${items.length} (الإصدار 14)`:'اختر أي عدد من الصور (الإصدار 14)';
  $('#edClear').hidden=!items.length;$('#edAll').hidden=$('#edStudio').hidden=!ok;
  group(items);const n=items.filter(i=>i.dup).length;
  items.forEach(i=>{i.el.hidden=i.dup&&!showDups;const t=i.el.querySelector('.tag2');if(t)t.innerHTML=!i.many?'':i.dup?'متكررة <button type="button" data-act="star">اعتمدها</button>':'⭐ المرشحة';});
@@ -140,14 +136,12 @@ box.onclick=async e=>{
  if(e.target.dataset.act==='star'){items.filter(x=>x.set===it.set).forEach(x=>{x.star=x===it;keep(x);});count();return;}
  if(e.target.tagName==='BUTTON'){if(it.url)URL.revokeObjectURL(it.url);items.splice(items.indexOf(it),1);el.remove();count();store(o=>o.delete(it.id));return;}
  if(!it.p)return;
- try{const a=await render(it.file,1600,it.p),b=await render(it.file,1600,null);
-  urls.forEach(URL.revokeObjectURL);urls=[a,b].map(r=>URL.createObjectURL(r.blob));
-  open=it;$('#edA').src=urls[0];$('#edB').src=urls[1];$('#edR').value=50;slide();$('#edView').hidden=false;}
- catch(x){toast('تعذر فتح الصورة');logErr('editor',x);}
+ show(it);
 };
-const slide=()=>$('#edA').style.clipPath=`inset(0 0 0 ${$('#edR').value}%)`;
-$('#edR').oninput=slide;$('#edA').onload=()=>{const c=!!(open&&open.p.box);$('#edB').hidden=false;$('#edA').style.objectFit=c?'contain':'fill';$('#edA').style.background=c?'#120306':'';};$('#edClose').onclick=()=>$('#edView').hidden=true;
-$('#edSave').onclick=async()=>{try{await save(open);toast('تم الحفظ في التنزيلات ✅');}catch(x){toast('تعذر الحفظ');logErr('save',x);}};
+let showing=0;
+async function show(it,orig){const n=++showing;open=it;const{blob}=await render(it.file,1600,orig?null:it.p);if(n!==showing)return;
+ URL.revokeObjectURL(urls[0]);urls=[URL.createObjectURL(blob)];$('#edA').src=urls[0];const l=items.filter(i=>i.p&&!i.el.hidden);$('#edN').textContent=(orig?'الأصل · ':'')+`${l.indexOf(it)+1} / ${l.length}`;$('#edView').hidden=false;}
+$('#edClose').onclick=()=>$('#edView').hidden=true;
 $('#edAll').onclick=async()=>{const b=$('#edAll'),list=items.filter(i=>i.p&&!i.dup);let n=0,bad=0;b.disabled=true;
  for(const it of list){b.textContent=`جاري الحفظ ${++n} / ${list.length}`;try{await save(it);}catch(x){bad++;logErr('save',x);}await sleep(600);}
  b.disabled=false;b.textContent='حفظ كل الصور';toast(bad?`تعذر حفظ ${bad}`:'تم الحفظ في التنزيلات ✅');};
@@ -165,14 +159,6 @@ $('#edStudio').onclick=async()=>{
  jobEnd();
 };
 $('#edClear').onclick=()=>{if(confirm('حذف كل الصور من المحرر؟'))clearAll();};
-// manual fallback for tilt, half a degree per tap
-$('#edSave').insertAdjacentHTML('beforebegin','<div class="row"><button type="button" class="btn ghost" data-r="-0.5">⟲ ميلان</button><button type="button" class="btn ghost" data-r="0.5">⟳ ميلان</button></div>');
-document.querySelectorAll('#edView [data-r]').forEach(btn=>btn.onclick=async()=>{const it=open;it.p.a=Math.max(-8,Math.min(8,(it.p.a||0)+Number(btn.dataset.r)));
- const big=await render(it.file,1600,it.p),small=await render(it.file,420,it.p);URL.revokeObjectURL(urls[0]);urls[0]=URL.createObjectURL(big.blob);$('#edA').src=urls[0];
- URL.revokeObjectURL(it.url);it.url=URL.createObjectURL(small.blob);paint(it);keep(it);});
-$('#edSave').insertAdjacentHTML('beforebegin','<button type="button" class="btn ghost" id="edCrop">إلغاء / إرجاع القص</button>');
-$('#edCrop').onclick=async()=>{const it=open,p=it.p;if(p.box){it.old=p.box;it.p={...p,box:null};}else if(it.old)it.p={...p,box:it.old};else return toast('لا يوجد قص لهذه الصورة');
- const big=await render(it.file,1600,it.p);URL.revokeObjectURL(urls[0]);urls[0]=URL.createObjectURL(big.blob);$('#edA').src=urls[0];await thumb(it);};
 store(o=>o.getAll()).then(l=>{l.forEach(add);pump();}).catch(e=>logErr('edRestore',e));
 $('#edAI').onclick=()=>{if(jobRun||busy)return toast('انتظر انتهاء العملية الجارية');autoCrop(true);};
 $('#edDups').onclick=()=>{showDups=!showDups;count();};
@@ -180,7 +166,7 @@ count();
 // full auto on the add page: board photo + product photos, two Gemini calls as before
 $('#formWrap .card').insertAdjacentHTML('afterend',`<div class="card"><div class="step"><i>★</i>تجهيز تلقائي كامل</div>
 <label class="btn ghost">صور المنتج<input type="file" id="auPick" accept="image/*" multiple hidden></label><p class="muted" id="auInfo">صوّر اللوحة فوق، ثم اختر صور المنتج</p>
-<button type="button" class="btn gold" id="auRun">جهّز كل شيء</button><div id="auOut" class="thumbs"></div><details id="auDupBox" class="more" hidden><summary>الصور المتكررة المستبعدة</summary><div id="auDup" class="thumbs"></div></details><button type="button" class="btn" id="auShare" hidden>حفظ الصور مرة ثانية</button></div>`);
+<button type="button" class="btn gold" id="auRun">جهّز كل شيء</button><div id="auOut" class="thumbs"></div><details id="auDupBox" class="more" hidden><summary>الصور المتكررة المستبعدة</summary><div id="auDup" class="thumbs"></div></details><button type="button" class="btn" id="auShare" hidden>حفظ الصور</button></div>`);
 let auFiles=[],ready=[];
 $('#auPick').onchange=e=>{auFiles=[...e.target.files];$('#auInfo').textContent=`تم اختيار ${auFiles.length} صورة`;};
 $('#auRun').onclick=async()=>{
@@ -203,7 +189,7 @@ $('#auRun').onclick=async()=>{
   renderPhotos();dirty=true;$('#auOut').innerHTML=photos.map(u=>`<div class="th"><img src="${u}" alt=""></div>`).join('');$('#auShare').hidden=!ready.length;
   $('#auInfo').textContent=`جاهزة ${ready.length} صورة، واستُبعدت ${list.length-best.length} متكررة`;
  }catch(x){toast('تعذر تجهيز الصور');logErr('auto',x);}
- const stop=cancelled;jobEnd();if(!stop)await saveReady();if(!stop){await $('#genPost').onclick();toast('راجع البيانات والمنشور ثم احفظ المنتج');}
+ const stop=cancelled;jobEnd();if(!stop){await $('#genPost').onclick();toast('راجع البيانات والمنشور ثم احفظ المنتج');}
 };
 // straight to the phone (Download folder, shown in the gallery), no share menu
 async function saveReady(){
@@ -212,7 +198,9 @@ async function saveReady(){
 }
 $('#auShare').onclick=saveReady;
 // a new product starts with a clean auto card
-['#newp','#homeAdd','nav [data-go=add]'].forEach(q=>$(q).addEventListener('click',()=>{auFiles=[];ready=[];$('#auOut').innerHTML=$('#auDup').innerHTML='';$('#auDupBox').hidden=$('#auShare').hidden=true;$('#auInfo').textContent='صوّر اللوحة فوق، ثم اختر صور المنتج';}));
+const resetApp=window.resetForm;window.resetForm=(keep)=>{resetApp(keep);if(!keep){auFiles=[];ready=[];$('#auOut').innerHTML=$('#auDup').innerHTML='';$('#auDupBox').hidden=$('#auShare').hidden=true;$('#auInfo').textContent='صوّر اللوحة فوق، ثم اختر صور المنتج';}};
+const openAdd=()=>{if(mode!=='edit'&&((dirty&&hasData())||(auFiles.length&&!ready.length)))go('add');else newProduct();};
+[$('#homeAdd'),...document.querySelectorAll('nav [data-go=add]')].forEach(b=>b.onclick=openAdd);
 $('#auDup').onclick=ev=>{if(ev.target.tagName==='IMG')openZoom(ev.target.src);};
 // invoice: product list and customer / employee fields
 const F=[['iplace','📦 مكان السحب'],['icust'],['iphone','📱 رقم الهاتف'],['iaddr','📍 العنوان'],['iinst'],['iemp','🧑‍💼 الموظف'],['ienum','🔢 الرقم الوظيفي']];
@@ -237,40 +225,55 @@ card.classList.add('auhero');card.querySelector('.step').after(...[...first.chil
 document.head.insertAdjacentHTML('beforeend',`<style>#ires{max-height:50vh;overflow:auto}
 #add .auhero{border:0;box-shadow:0 10px 30px #3a0a1418}#add .auhero .row label,#add label[for],#add .auhero>label.btn{border:1.5px dashed var(--line);background:transparent;box-shadow:none;border-radius:16px}
 #add .auhero #auRun{width:100%;min-height:56px;font-size:17px;border-radius:18px}#add #analyze,#add #auShare,#add [data-copy],#add #newp{background:transparent;border:0;box-shadow:none;color:inherit;text-decoration:underline;font-size:13px}</style>`);
-// manual crop screen
-document.head.insertAdjacentHTML('beforeend',`<style>#cutView{position:fixed;inset:0;z-index:61;background:#120306;color:#fff;overflow:auto;padding:14px;text-align:center}#cutView[hidden]{display:none}
-#cutWrap{position:relative;width:fit-content;margin:auto;overflow:hidden}#cutWrap img{display:block;max-width:100%;max-height:60vh;pointer-events:none}
-#cutBox{position:absolute;border:2px solid #fff;box-shadow:0 0 0 999px #000a;touch-action:none}#cutBox i{position:absolute;width:34px;height:34px;background:#d9b45b;border-radius:50%;touch-action:none}
-#cutView .btn{margin:6px 3px}</style>`);
-document.body.insertAdjacentHTML('beforeend',`<div id="cutView" hidden><p>اسحب الإطار، أو كبّره من الزوايا</p><div id="cutWrap" dir="ltr"><img id="cutImg" alt=""><div id="cutBox">
-<i data-h="00" style="left:0;top:0"></i><i data-h="10" style="right:0;top:0"></i><i data-h="01" style="left:0;bottom:0"></i><i data-h="11" style="right:0;bottom:0"></i></div></div>
-<div>${[['حر',0],['أصلي',-1],['1:1',1],['4:5',.8],['16:9',1.7778]].map(([t,v])=>`<button type="button" class="btn ghost sm" data-ratio="${v}">${t}</button>`).join('')}</div>
-<button type="button" class="btn gold" id="cutOk">اعتماد القص</button><button type="button" class="btn ghost" id="cutNo">إلغاء</button></div>`);
-let cut=null,r=[0,0,1,1],ratio=0,drag=null;
-const draw=()=>Object.assign($('#cutBox').style,{left:r[0]*100+'%',top:r[1]*100+'%',width:(r[2]-r[0])*100+'%',height:(r[3]-r[1])*100+'%'});
-async function cutOpen(it){
- const{blob}=await render(it.file,1600,{...it.p,box:null}),img=$('#cutImg');URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(blob);
- cut=it;ratio=0;r=it.p.box?[...it.p.box]:[0,0,1,1];draw();$('#cutView').hidden=false;
-}
-$('#cutBox').onpointerdown=e=>{drag={h:e.target.dataset.h,x:e.clientX,y:e.clientY,r:[...r]};$('#cutBox').setPointerCapture(e.pointerId);};
-$('#cutBox').onpointerup=$('#cutBox').onpointercancel=()=>drag=null;
-$('#cutBox').onpointermove=e=>{
- if(!drag)return;const b=$('#cutWrap').getBoundingClientRect(),dx=(e.clientX-drag.x)/b.width,dy=(e.clientY-drag.y)/b.height,o=drag.r,cl=(v,a,z)=>Math.max(a,Math.min(z,v));
- if(!drag.h){const x=cl(o[0]+dx,0,1-(o[2]-o[0])),y=cl(o[1]+dy,0,1-(o[3]-o[1]));r=[x,y,x+o[2]-o[0],y+o[3]-o[1]];}
- else{const R=drag.h[0]==='1',B=drag.h[1]==='1',ax=R?o[0]:o[2],ay=B?o[1]:o[3],maxW=R?1-ax:ax,maxH=B?1-ay:ay;
-  let w=cl((R?o[2]+dx:o[0]+dx)-ax,-1,1),h=cl((B?o[3]+dy:o[1]+dy)-ay,-1,1);w=cl(R?w:-w,.15,maxW);h=cl(B?h:-h,.15,maxH);
-  if(ratio){const k=b.width/b.height/ratio;h=w*k;if(h>maxH){h=maxH;w=h/k;}}
-  r=[R?ax:ax-w,B?ay:ay-h,R?ax+w:ax,B?ay+h:ay];}
- draw();
-};
-$('#cutView').addEventListener('click',e=>{const v=e.target.dataset.ratio;if(v===undefined)return;
- const b=$('#cutWrap').getBoundingClientRect(),I=b.width/b.height;ratio=+v<0?I:+v;
- if(!ratio)return;const w=Math.min(1,ratio/I),h=Math.min(1,I/ratio);r=[(1-w)/2,(1-h)/2,(1+w)/2,(1+h)/2];draw();});
+// swipe or tap a side to move, like the gallery
+function swipe(el,go){let x=null;el.draggable=false;el.onpointerdown=e=>x=e.clientX;el.onpointercancel=()=>x=null;el.onpointerup=e=>{if(x===null)return;const d=e.clientX-x,f=e.clientX/innerWidth;x=null;if(Math.abs(d)>40)go(d<0?1:-1);};}
+document.head.insertAdjacentHTML('beforeend',`<style>#edView,#gv,#cutView{position:fixed;inset:0;z-index:61;background:#0d0506;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px}#edView[hidden],#gv[hidden],#cutView[hidden]{display:none}
+#edView header,#gv header{display:flex;justify-content:space-between;width:100%;align-items:center}#edView button,#gv button,#cutView button{background:#ffffff14;color:#fff;border:0;border-radius:12px;padding:8px 11px;font:600 12px Cairo,sans-serif}
+#edView>img,#gv>img{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:none}.bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#cutF{overflow:hidden;position:relative;touch-action:none;outline:2px solid #fff;margin:auto}#cutImg{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+#cutS{position:absolute;border:2px solid #fff;box-shadow:0 0 0 999px #000a;pointer-events:none}#cutS i{position:absolute;width:32px;height:32px;background:#c9a24b;border-radius:8px;pointer-events:auto;touch-action:none}
+nav .fab.on{background:linear-gradient(135deg,#f4e4b8,#c9a24b);color:#2a1a05}</style>`);
+$('#edView .bar').innerHTML=[['cut','✂️ قص'],['l','⟲'],['r','⟳'],['o','الأصل'],['s','حفظ']].map(([k,t])=>`<button type="button" data-k="${k}">${t}</button>`).join('');
+let orig=false;
+swipe($('#edA'),d=>{const l=items.filter(i=>i.p&&!i.el.hidden),n=l[(l.indexOf(open)+d+l.length)%l.length];orig=false;if(n)show(n);});
+$('#edView .bar').onclick=async e=>{const k=e.target.dataset.k,it=open;if(!k)return;
+ if(k==='cut')cutOpen(it);else if(k==='o'){orig=!orig;show(it,orig);}else if(k==='s'){await save(it);toast('تم الحفظ ✅');}
+ else{it.p.a=Math.max(-8,Math.min(8,(it.p.a||0)+(k==='l'?-.5:.5)));orig=false;await thumb(it);show(it);}};
+document.body.insertAdjacentHTML('beforeend',`<div id="gv" hidden><header><button type="button" id="gvX">✕</button><span id="gvN"></span></header><img id="gvI" alt=""></div>
+<div id="cutView" hidden><p>اسحب الزوايا، أو حرّك الصورة وكبّرها بصبعين</p><div id="cutF" dir="ltr"><img id="cutImg" alt=""><div id="cutS"><i data-h="00" style="left:0;top:0"></i><i data-h="10" style="right:0;top:0"></i><i data-h="01" style="left:0;bottom:0"></i><i data-h="11" style="right:0;bottom:0"></i></div></div><div class="bar" id="cutR">${[['حر',0],['أصلي',-1],['1:1',1],['4:5',.8],['3:4',.75],['16:9',1.7778]].map(([t,v])=>`<button type="button" data-ratio="${v}">${t}</button>`).join('')}</div><div class="bar"><button type="button" id="cutOk" style="background:#c9a24b;color:#1c0509">اعتماد القص</button><button type="button" id="cutNo">إلغاء</button></div></div>`);
+let gl=[],gi=0;const gshow=d=>{gi=(gi+d+gl.length)%gl.length;$('#gvI').src=gl[gi];$('#gvN').textContent=`${gi+1} / ${gl.length}`;};
+swipe($('#gvI'),gshow);$('#gvX').onclick=()=>$('#gv').hidden=true;
+document.addEventListener('click',e=>{const img=e.target.closest('#auOut img,#auDup img,#photos img,#product img');if(!img)return;e.stopPropagation();e.preventDefault();
+ const all=[...img.closest('#auOut,#auDup,#photos,#product').querySelectorAll('img')];gl=all.map(i=>i.src);gi=all.indexOf(img);$('#gv').hidden=false;gshow(0);},true);
+let cut=null,W=0,H=0,z=1,tx=0,ty=0,base=1;const P=new Map(),CF=$('#cutF'),I=$('#cutImg');
+function place(){const s=base*z;tx=Math.min(0,Math.max(W-I.naturalWidth*s,tx));ty=Math.min(0,Math.max(H-I.naturalHeight*s,ty));I.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;}
+let sel=[0,0,1,1],ratio=0;
+const drawS=()=>Object.assign($('#cutS').style,{left:sel[0]+'px',top:sel[1]+'px',width:sel[2]-sel[0]+'px',height:sel[3]-sel[1]+'px'});
+function frame(box){const iw=I.naturalWidth,ih=I.naturalHeight,a=iw/ih;W=Math.min(innerWidth-24,innerHeight*.6*a);H=W/a;CF.style.width=W+'px';CF.style.height=H+'px';base=W/iw;z=1;tx=ty=0;ratio=0;place();
+ sel=box?[box[0]*W,box[1]*H,box[2]*W,box[3]*H]:[0,0,W,H];drawS();}
+document.querySelectorAll('#cutS i').forEach(h=>{let o=null;
+ h.onpointerdown=e=>{e.stopPropagation();h.setPointerCapture(e.pointerId);o={x:e.clientX,y:e.clientY,s:[...sel]};};
+ h.onpointerup=h.onpointercancel=e=>{e.stopPropagation();o=null;};
+ h.onpointermove=e=>{e.stopPropagation();if(!o)return;const R=h.dataset.h[0]==='1',B=h.dataset.h[1]==='1',ax=R?o.s[0]:o.s[2],ay=B?o.s[1]:o.s[3],maxW=R?W-ax:ax,maxH=B?H-ay:ay,min=70;
+  let w=Math.min(maxW,Math.max(min,(R?o.s[2]-ax:ax-o.s[0])+(e.clientX-o.x)*(R?1:-1))),t=Math.min(maxH,Math.max(min,(B?o.s[3]-ay:ay-o.s[1])+(e.clientY-o.y)*(B?1:-1)));
+  if(ratio){t=w/ratio;if(t>maxH){t=maxH;w=t*ratio;}}
+  sel=[R?ax:ax-w,B?ay:ay-t,R?ax+w:ax,B?ay+t:ay];drawS();};});
+async function cutOpen(it){const{blob}=await render(it.file,1600,{...it.p,box:null});URL.revokeObjectURL(I.src);I.src=URL.createObjectURL(blob);await I.decode();cut=it;$('#cutView').hidden=false;
+ frame(it.p.box);}
+CF.onpointerdown=e=>{CF.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);};
+CF.onpointerup=CF.onpointercancel=e=>P.delete(e.pointerId);
+CF.onpointermove=e=>{if(!P.has(e.pointerId))return;const o=[...P.values()],old=P.get(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);const n=[...P.values()];
+ const mid=a=>[a.reduce((t,p)=>t+p[0],0)/a.length,a.reduce((t,p)=>t+p[1],0)/a.length];
+ if(n.length<2){tx+=e.clientX-old[0];ty+=e.clientY-old[1];}else{const d=a=>Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),m=mid(o),k=mid(n),r=CF.getBoundingClientRect(),nz=Math.min(6,Math.max(1,z*d(n)/(d(o)||1))),f=nz/z;
+  tx=k[0]-r.left-(m[0]-r.left-tx)*f;ty=k[1]-r.top-(m[1]-r.top-ty)*f;z=nz;}
+ place();};
+$('#cutR').onclick=e=>{const v=e.target.dataset.ratio;if(v===undefined)return;ratio=+v<0?W/H:+v;if(!ratio)return;const w=Math.min(W,H*ratio),h=w/ratio;sel=[(W-w)/2,(H-h)/2,(W+w)/2,(H+h)/2];drawS();};
 $('#cutNo').onclick=()=>$('#cutView').hidden=true;
-$('#cutOk').onclick=async()=>{const full=r[2]-r[0]>.995&&r[3]-r[1]>.995;cut.p={...cut.p,box:full?null:[...r]};cut.manual=true;cut.tried=true;$('#cutView').hidden=true;await thumb(cut);toast('تم القص ✅');};
+$('#cutOk').onclick=async()=>{const s=base*z,iw=I.naturalWidth*s,ih=I.naturalHeight*s,b=[(sel[0]-tx)/iw,(sel[1]-ty)/ih,(sel[2]-tx)/iw,(sel[3]-ty)/ih],full=b[2]-b[0]>.995&&b[3]-b[1]>.995;
+ cut.p={...cut.p,box:full?null:b};cut.manual=cut.tried=true;$('#cutView').hidden=true;await thumb(cut);if(!$('#edView').hidden)show(cut);toast('تم القص ✅');};
 // phone back button: close what is open, then return home; from home it exits
 let armed=false,skip=false;
-const top1=()=>['cutView','edView','zoom'].find(id=>!$('#'+id).hidden),deep=()=>!!top1()||!$('#home').classList.contains('on');
+const top1=()=>['cutView','gv','edView','zoom'].find(id=>!$('#'+id).hidden),deep=()=>!!top1()||!$('#home').classList.contains('on');
 const arm=()=>{if(deep()){if(!armed){history.pushState({a:1},'');armed=true;}}else if(armed){armed=false;skip=true;history.back();}};
 new MutationObserver(arm).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden']});
 addEventListener('pointerup',arm);
@@ -281,4 +284,18 @@ addEventListener('popstate',()=>{
  else if($('#product')?.classList.contains('on'))go('archive');
  else if(!$('#home').classList.contains('on'))go('home');
 });
+const row=$('#camIn').closest('.row'),pick=$('#auPick').closest('label');row.append(pick);
+const tile=(lb,t)=>{[...lb.childNodes].forEach(n=>{if(n.nodeName!=='INPUT')n.remove();});lb.insertAdjacentHTML('afterbegin',`<b>${t[0]}</b><span>${t[1]}</span>`);};
+tile($('#camIn').closest('label'),['📷','صوّر اللوحة']);tile($('#galIn').closest('label'),['🏷️','لوحة من المعرض']);tile(pick,['🛋️','صور المنتج']);
+$('#add .auhero .step').textContent='ابدأ من الصور';
+const fold=document.createElement('details');fold.className='card more';fold.innerHTML='<summary>بيانات المنتج</summary>';$('#pf').before(fold);fold.append($('#pf'));
+new MutationObserver(()=>{if(document.body.classList.contains('mode-edit'))fold.open=true;}).observe(document.body,{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{if(!$('#auShare').hidden)fold.open=true;}).observe($('#auShare'),{attributes:true,attributeFilter:['hidden']});
+$('#analyze').addEventListener('click',()=>fold.open=true);
+document.head.insertAdjacentHTML('beforeend',`<style>#add{background:#faf8f5}#add .card{box-shadow:none;border:1px solid #eee6da;border-radius:22px}#add #pf{border:0;padding:0;margin:0}#pf .step{display:none}
+#add .auhero{background:transparent;border:0;padding:0;box-shadow:none}#add .auhero .step{justify-content:center;border:0;color:#8a7376;font-weight:600}
+#add .auhero .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#add .auhero .row label{display:flex;flex-direction:column;justify-content:center;gap:4px;height:96px;margin:0;padding:6px;background:#fff;border:1px solid #eee6da;border-radius:20px;color:#4a2a30}
+#add .auhero .row b{font-size:26px}#add .auhero .row span{font-size:11.5px;text-align:center}
+#add .auhero #auRun{background:#5e1220;color:#fff;box-shadow:none;border-radius:999px;min-height:52px;font-size:16px}
+#add .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#add .thumbs .th{width:auto;height:auto;aspect-ratio:1;border:0}#add .thumbs .th img{width:100%;height:100%;object-fit:cover}</style>`);
 })();
